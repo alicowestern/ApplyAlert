@@ -8,6 +8,8 @@ import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useOpportunity } from '../../../data/hooks/useOpportunityQueries';
 import { useUpdateOpportunityStatus, useDeleteOpportunity } from '../../../data/hooks/useOpportunityMutations';
 import { classifyDeadline } from '../../../domain/deadline-classification';
+import { planReminders } from '../../../domain/reminder-plan';
+import { useReminderStore } from '../../../data/reminders/reminderStore';
 import { daysRemaining } from '../../../domain/deadline-utils';
 import type { ApplicationStatus } from '@applyalert/contracts';
 import type { HomeStackScreenProps, ApplicationsStackScreenProps } from '../../../app/navigation/types';
@@ -22,7 +24,18 @@ export function OpportunityDetailScreen({ route, navigation }: Props) {
   const { data: opportunity, isLoading } = useOpportunity(id);
   const updateStatus = useUpdateOpportunityStatus();
   const deleteOpportunity = useDeleteOpportunity();
+  const reminderPreferences = useReminderStore((state) => state.preferences);
+  const nextReminder = opportunity ? planReminders([opportunity], reminderPreferences)[0] : undefined;
 
+  if (!isLoading && !opportunity) {
+    return (
+      <ScreenContainer>
+        <TouchableOpacity style={styles.centerContent} onPress={() => navigation.goBack()} accessibilityRole="button">
+          <Typography variant="body">This opportunity no longer exists. Tap to go back.</Typography>
+        </TouchableOpacity>
+      </ScreenContainer>
+    );
+  }
   if (isLoading || !opportunity) {
     return (
       <ScreenContainer>
@@ -220,14 +233,17 @@ export function OpportunityDetailScreen({ route, navigation }: Props) {
           )}
         </View>
 
-        {/* REMINDERS (PLACEHOLDER) */}
-        {!isApplied && !isArchived && (
+        {(opportunity.status === 'SAVED' || opportunity.status === 'PREPARING') && (
           <View style={[styles.cardSection, { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.border }]}>
             <Typography variant="heading3" style={styles.sectionTitle}>Reminders</Typography>
             <View style={styles.reminderRow}>
               <Clock size={18} color={theme.colors.textTertiary} style={styles.icon} />
               <Typography variant="body" color={theme.colors.textSecondary}>
-                Notifications coming in a future update.
+                {nextReminder
+                  ? `Next reminder: ${new Date(nextReminder.timestamp).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
+                  : reminderPreferences.enabled
+                    ? 'No reminders: add a future deadline date to get them.'
+                    : 'Reminders are turned off in Settings.'}
               </Typography>
             </View>
           </View>

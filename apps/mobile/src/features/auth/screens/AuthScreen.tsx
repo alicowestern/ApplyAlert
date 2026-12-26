@@ -15,13 +15,20 @@ import {
   View,
 } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
-import { LoginSchema, RegisterSchema } from '@applyalert/validation';
+import {
+  LoginSchema,
+  PasswordResetConfirmSchema,
+  PasswordResetRequestSchema,
+  RegisterSchema,
+} from '@applyalert/validation';
 import { ScreenContainer } from '../../../components/ScreenContainer';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
-import { ApiClientError, defaultApiClient } from '../../../data/services/api/ApiClient';
+import { defaultApiClient } from '../../../data/services/api/ApiClient';
 import {
+  authErrorMessage,
   handleAuthLink,
+  resetPassword,
   signIn,
   signUp,
   startLinkedInSignIn,
@@ -30,20 +37,23 @@ import {
 
 const LINKEDIN_BLUE = '#0A66C2';
 
-function toMessage(e: unknown): string {
-  if (e instanceof ApiClientError) {
-    return e.status === 429 ? 'Too many attempts. Please wait a minute and try again.' : e.message;
-  }
-  if (e instanceof TypeError) return 'Could not reach the server. Check your internet connection.';
-  return e instanceof Error ? e.message : 'Something went wrong. Please try again.';
-}
+/** Resetting takes two steps: ask for a code, then enter it with a new password. */
+type Mode = 'signIn' | 'signUp' | 'forgot' | 'reset';
+
+const TEXT: Record<Mode, { title: string; submit: string }> = {
+  signIn: { title: 'Welcome back', submit: 'Sign in' },
+  signUp: { title: 'Create your account', submit: 'Create account' },
+  forgot: { title: 'Reset your password', submit: 'Send code' },
+  reset: { title: 'Enter your code', submit: 'Set new password' },
+};
 
 export function AuthScreen() {
   const theme = useAppTheme();
   const notice = useAuthStore((s) => s.notice);
-  const [mode, setMode] = useState<'signIn' | 'signUp'>('signIn');
+  const [mode, setMode] = useState<Mode>('signIn');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [code, setCode] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -53,7 +63,14 @@ export function AuthScreen() {
     queryFn: () => defaultApiClient.getAuthProviders(),
   });
 
-  const isSignUp = mode === 'signUp';
+  const isNewPassword = mode === 'signUp' || mode === 'reset';
+
+  const changeMode = (next: Mode) => {
+    setMode(next);
+    setPassword('');
+    setCode('');
+    setError(null);
+  };
 
   const run = async (action: () => Promise<void>) => {
     setBusy(true);
@@ -61,7 +78,7 @@ export function AuthScreen() {
     try {
       await action();
     } catch (e) {
-      setError(toMessage(e));
+      setError(authErrorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -77,12 +94,27 @@ export function AuthScreen() {
   }, []);
 
   const handleSubmit = () => {
-    const parsed = (isSignUp ? RegisterSchema : LoginSchema).safeParse({ email, password });
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Check your details');
-      return;
+    const submit = <T,>(
+      parsed: { success: true; data: T } | { success: false; error: { issues: { message: string }[] } },
+      action: (data: T) => Promise<void>,
+    ) => {
+      if (parsed.success) run(() => action(parsed.data));
+      else setError(parsed.error.issues[0]?.message ?? 'Check your details');
+    };
+
+    switch (mode) {
+      case 'signIn':
+        return submit(LoginSchema.safeParse({ email, password }), signIn);
+      case 'signUp':
+        return submit(RegisterSchema.safeParse({ email, password }), signUp);
+      case 'forgot':
+        return submit(PasswordResetRequestSchema.safeParse({ email }), async (data) => {
+          await defaultApiClient.requestPasswordReset(data.email);
+          changeMode('reset');
+        });
+      case 'reset':
+        return submit(PasswordResetConfirmSchema.safeParse({ email, code, password }), resetPassword);
     }
-    run(() => (isSignUp ? signUp(parsed.data) : signIn(parsed.data)));
   };
 
   const inputStyle = [
@@ -106,12 +138,18 @@ export function AuthScreen() {
           </Typography>
 
           <Typography variant="heading2" style={styles.title}>
-            {isSignUp ? 'Create your account' : 'Welcome back'}
+            {TEXT[mode].title}
           </Typography>
 
           {notice && !error && (
             <Typography variant="bodySmall" color={theme.colors.textSecondary} style={styles.message}>
               {notice}
+            </Typography>
+          )}
+
+          {mode === 'reset' && (
+            <Typography variant="bodySmall" color={theme.colors.textSecondary} style={styles.message}>
+              If {email.trim()} has an account, we sent it an 8-digit code. It can take a minute to arrive.
             </Typography>
           )}
 
@@ -126,12 +164,31 @@ export function AuthScreen() {
             autoCorrect={false}
             autoComplete="email"
             keyboardType="email-address"
+            editable={mode !== 'reset'}
             placeholder="you@example.com"
             placeholderTextColor={theme.colors.textTertiary}
           />
 
+          {mode === 'reset' && (
+            <>
+              <Typography variant="label">Code</Typography>
+              <TextInput
+                testID="auth-code"
+                accessibilityLabel="Code"
+                style={inputStyle}
+                value={code}
+                onChangeText={setCode}
+                keyboardType="number-pad"
+                autoComplete="one-time-code"
+                maxLength={8}
+              />
+            </>
+          )}
+
+          {mode !== 'forgot' && (
+          <>
           <View style={styles.passwordLabel}>
-            <Typography variant="label">Password</Typography>
+            <Typography variant="label">{mode === 'reset' ? 'New password' : 'Password'}</Typography>
             <TouchableOpacity onPress={() => setShowPassword(!showPassword)} accessibilityRole="button" hitSlop={12}>
               <Typography variant="label" color={theme.colors.primary[600]}>
                 {showPassword ? 'Hide' : 'Show'}
@@ -147,11 +204,24 @@ export function AuthScreen() {
             secureTextEntry={!showPassword}
             autoCapitalize="none"
             autoCorrect={false}
-            autoComplete={isSignUp ? 'new-password' : 'current-password'}
+            autoComplete={isNewPassword ? 'new-password' : 'current-password'}
             onSubmitEditing={handleSubmit}
-            placeholder={isSignUp ? 'At least 8 characters' : undefined}
+            placeholder={isNewPassword ? 'At least 8 characters' : undefined}
             placeholderTextColor={theme.colors.textTertiary}
           />
+          </>
+          )}
+
+          {mode === 'signIn' && providers.data?.passwordReset && (
+            <TouchableOpacity
+              testID="auth-forgot"
+              accessibilityRole="button"
+              style={styles.forgot}
+              onPress={() => changeMode('forgot')}
+            >
+              <Typography variant="bodySmall" color={theme.colors.primary[600]}>Forgot password?</Typography>
+            </TouchableOpacity>
+          )}
 
           {error && (
             <Typography
@@ -176,12 +246,12 @@ export function AuthScreen() {
               <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Typography variant="body" color="#FFFFFF" style={styles.buttonText}>
-                {isSignUp ? 'Create account' : 'Sign in'}
+                {TEXT[mode].submit}
               </Typography>
             )}
           </TouchableOpacity>
 
-          {providers.data?.linkedin && (
+          {(mode === 'signIn' || mode === 'signUp') && providers.data?.linkedin && (
             <>
               <Typography variant="caption" align="center" color={theme.colors.textTertiary} style={styles.or}>
                 or
@@ -204,13 +274,12 @@ export function AuthScreen() {
             testID="auth-toggle"
             accessibilityRole="button"
             style={styles.toggle}
-            onPress={() => {
-              setMode(isSignUp ? 'signIn' : 'signUp');
-              setError(null);
-            }}
+            onPress={() => changeMode(mode === 'signIn' ? 'signUp' : 'signIn')}
           >
             <Typography variant="body" align="center" color={theme.colors.primary[600]}>
-              {isSignUp ? 'Already have an account? Sign in' : 'New here? Create an account'}
+              {mode === 'signIn' && 'New here? Create an account'}
+              {mode === 'signUp' && 'Already have an account? Sign in'}
+              {(mode === 'forgot' || mode === 'reset') && 'Back to sign in'}
             </Typography>
           </TouchableOpacity>
         </ScrollView>
@@ -226,6 +295,7 @@ const styles = StyleSheet.create({
   title: { marginBottom: 20 },
   message: { marginBottom: 12 },
   input: { borderWidth: 1, borderRadius: 8, padding: 12, fontSize: 16, marginTop: 6, marginBottom: 16 },
+  forgot: { alignSelf: 'flex-end', paddingBottom: 16 },
   passwordLabel: { flexDirection: 'row', justifyContent: 'space-between' },
   button: { minHeight: 50, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
   busy: { opacity: 0.6 },

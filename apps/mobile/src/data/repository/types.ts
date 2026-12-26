@@ -26,4 +26,7 @@ export interface OpportunityRepository {
 
   /** Delete everything, e.g. when the user signs out */
   clear(): Promise<Result<void>>;
+
+  /** Run a callback after every write. Returns an unsubscribe function. */
+  onChange(listener: () => void): () => void;
 }

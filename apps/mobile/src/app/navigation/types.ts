@@ -33,6 +33,8 @@ export type ApplicationsStackParamList = {
 export type SettingsStackParamList = {
   SettingsMain: undefined;
   ArchivedOpportunities: undefined;
+  ReminderSettings: undefined;
+  DeleteAccount: undefined;
 };
 
 export type RootTabParamList = {

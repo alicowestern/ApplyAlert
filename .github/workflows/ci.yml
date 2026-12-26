@@ -68,6 +68,9 @@ jobs:
           pnpm --filter @applyalert/api typecheck
           pnpm --filter @applyalert/mobile typecheck
 
+      - name: Lint
+        run: pnpm lint
+
       - name: Run API Tests
         env:
           DATABASE_URL: postgresql://applyalert:applyalert@localhost:5432/applyalert_test?schema=public
@@ -80,3 +83,30 @@ jobs:
       - name: Run Mobile Unit Tests
         run: |
           pnpm --filter @applyalert/mobile test
+
+  docker:
+    name: Build API image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f apps/api/Dockerfile .
+
+  android:
+    name: Build Android app
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 9
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+          cache: gradle
+      - run: pnpm install --frozen-lockfile
+      - run: ./gradlew :app:assembleDebug -PreactNativeArchitectures=arm64-v8a --no-daemon
+        working-directory: apps/mobile/android

@@ -14,17 +14,26 @@ import { createMMKV } from 'react-native-mmkv';
 import { sha256 } from '@noble/hashes/sha2';
 import { bytesToHex, randomBytes, utf8ToBytes } from '@noble/hashes/utils';
 import { create } from 'zustand';
-import type { AuthSession, AuthUser, EmailCredentialsDto } from '@applyalert/contracts';
-import { defaultApiClient } from '../services/api/ApiClient';
+import type { AuthSession, AuthUser, EmailCredentialsDto, PasswordResetConfirmDto } from '@applyalert/contracts';
+import { ApiClientError, defaultApiClient } from '../services/api/ApiClient';
 import { opportunityRepository } from '../repository';
 import { syncQueue } from '../sync/SyncQueue';
 import { syncService } from '../sync/SyncService';
 import { queryClient } from '../queryClient';
+import { refreshReminders } from '../../services/notifications/NotificationScheduler';
 
 const KEYCHAIN = { service: 'applyalert-session' };
 const OWNER_KEY = 'data-owner-id';
 const VERIFIER_KEY = 'linkedin-verifier';
 const storage = createMMKV({ id: 'applyalert-auth' });
+
+export function authErrorMessage(e: unknown): string {
+  if (e instanceof ApiClientError) {
+    return e.status === 429 ? 'Too many attempts. Please wait a minute and try again.' : e.message;
+  }
+  if (e instanceof TypeError) return 'Could not reach the server. Check your internet connection.';
+  return e instanceof Error ? e.message : 'Something went wrong. Please try again.';
+}
 
 interface AuthState {
   status: 'loading' | 'signedOut' | 'signedIn';
@@ -40,6 +49,7 @@ async function clearLocalData(): Promise<void> {
   syncQueue.clear();
   await opportunityRepository.clear();
   queryClient.clear();
+  await refreshReminders(); // Nothing is stored now, so this cancels all of them
 }
 
 async function startSession(session: AuthSession): Promise<void> {
@@ -77,9 +87,23 @@ export async function signUp(credentials: EmailCredentialsDto): Promise<void> {
   await startSession(await defaultApiClient.register(credentials));
 }
 
+export async function resetPassword(dto: PasswordResetConfirmDto): Promise<void> {
+  await startSession(await defaultApiClient.confirmPasswordReset(dto));
+}
+
 export async function signOut(): Promise<void> {
   // Signing out must work offline too; the server session then simply expires
   await defaultApiClient.logout().catch(() => undefined);
+  await endSession();
+}
+
+/** Unlike signing out, this must reach the server; it throws if it can't. */
+export async function deleteAccount(password?: string): Promise<void> {
+  await defaultApiClient.deleteAccount(password);
+  await endSession();
+}
+
+async function endSession(): Promise<void> {
   defaultApiClient.setToken(null);
   await Keychain.resetGenericPassword(KEYCHAIN);
   await clearLocalData();

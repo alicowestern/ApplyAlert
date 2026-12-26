@@ -6,7 +6,7 @@ import { AuthScreen } from '../src/features/auth/screens/AuthScreen';
 import { ApiClientError, defaultApiClient } from '../src/data/services/api/ApiClient';
 
 function renderScreen(linkedin: boolean) {
-  jest.spyOn(defaultApiClient, 'getAuthProviders').mockResolvedValue({ linkedin });
+  jest.spyOn(defaultApiClient, 'getAuthProviders').mockResolvedValue({ linkedin, passwordReset: true });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   render(
     <SafeAreaProvider
@@ -50,5 +50,24 @@ describe('AuthScreen', () => {
     fireEvent.changeText(screen.getByTestId('auth-password'), 'whatever1');
     fireEvent.press(screen.getByTestId('auth-submit'));
     expect(await screen.findByText('Incorrect email or password')).toBeTruthy();
+  });
+
+  it('resets a forgotten password', async () => {
+    const request = jest.spyOn(defaultApiClient, 'requestPasswordReset').mockResolvedValue(undefined);
+    const confirm = jest
+      .spyOn(defaultApiClient, 'confirmPasswordReset')
+      .mockRejectedValue(new ApiClientError('INVALID_RESET_CODE', 'This code is wrong', 400));
+    renderScreen(false);
+
+    fireEvent.press(await screen.findByText('Forgot password?'));
+    fireEvent.changeText(screen.getByTestId('auth-email'), 'Me@example.com');
+    fireEvent.press(screen.getByTestId('auth-submit'));
+    fireEvent.changeText(await screen.findByTestId('auth-code'), '12345678');
+    expect(request).toHaveBeenCalledWith('me@example.com');
+
+    fireEvent.changeText(screen.getByTestId('auth-password'), 'new password');
+    fireEvent.press(screen.getByTestId('auth-submit'));
+    expect(await screen.findByText('This code is wrong')).toBeTruthy();
+    expect(confirm).toHaveBeenCalledWith({ email: 'me@example.com', code: '12345678', password: 'new password' });
   });
 });

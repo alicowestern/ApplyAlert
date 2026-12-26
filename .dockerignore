@@ -1,0 +1,11 @@
+**/node_modules
+**/dist
+**/.env*
+**/coverage
+.git
+.github
+docs
+uploads
+deploy
+apps/mobile/*
+!apps/mobile/package.json

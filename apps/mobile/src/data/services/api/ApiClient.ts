@@ -1,4 +1,5 @@
 import { Platform } from 'react-native';
+import { apiUrl } from '../../../../app.json';
 import {
   Opportunity,
   CreateOpportunityDto,
@@ -19,11 +20,8 @@ import {
   EmailCredentialsDto,
   ExtractionResponseDto,
   LinkedInExchangeDto,
+  PasswordResetConfirmDto,
 } from '@applyalert/contracts';
-
-declare const process: {
-  env?: Record<string, string | undefined>;
-} | undefined;
 
 export interface ApiClientConfig {
   baseUrl?: string;
@@ -55,9 +53,9 @@ export class ApiClientError extends Error {
 }
 
 export function getDefaultBaseUrl(): string {
-  const envUrl = typeof process !== 'undefined' ? process?.env?.EXPO_PUBLIC_API_URL : undefined;
-  if (envUrl) {
-    return envUrl;
+  // The Android release build refuses to run without apiUrl
+  if (!__DEV__) {
+    return `${apiUrl.replace(/\/+$/, '')}/api/v1`;
   }
   // Android emulator requires 10.0.2.2 to reach host machine localhost
   if (Platform.OS === 'android') {
@@ -152,6 +150,18 @@ export class ApiClient {
 
   async logout(): Promise<void> {
     return this.request<void>('/auth/logout', { method: 'POST' });
+  }
+
+  async requestPasswordReset(email: string): Promise<void> {
+    return this.request<void>('/auth/password-reset/request', { method: 'POST', body: JSON.stringify({ email }) });
+  }
+
+  async confirmPasswordReset(dto: PasswordResetConfirmDto): Promise<AuthSession> {
+    return this.request<AuthSession>('/auth/password-reset/confirm', { method: 'POST', body: JSON.stringify(dto) });
+  }
+
+  async deleteAccount(password?: string): Promise<void> {
+    return this.request<void>('/auth/delete-account', { method: 'POST', body: JSON.stringify({ password }) });
   }
 
   async getAuthProviders(): Promise<AuthProviders> {

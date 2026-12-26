@@ -1,12 +1,13 @@
 import React from 'react';
-import { Alert, StyleSheet, View, ScrollView, TouchableOpacity } from 'react-native';
+import { Alert, Linking, StyleSheet, View, ScrollView, TouchableOpacity } from 'react-native';
 import { ScreenContainer } from '../../../components/ScreenContainer';
 import { Typography } from '../../../components/Typography';
 import { signOut, useAuthStore } from '../../../data/auth/authStore';
 import { syncQueue } from '../../../data/sync/SyncQueue';
+import appConfig from '../../../../app.json';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { SettingsStackScreenProps } from '../../../app/navigation/types';
-import { ChevronRight, Archive, Bell, LogOut, Palette, Info } from 'lucide-react-native';
+import { ChevronRight, Archive, Bell, LogOut, Info, Trash2 } from 'lucide-react-native';
 
 export function SettingsScreen({ navigation }: SettingsStackScreenProps<'SettingsMain'>) {
   const theme = useAppTheme();
@@ -54,6 +55,17 @@ export function SettingsScreen({ navigation }: SettingsStackScreenProps<'Setting
               </View>
             </View>
           </TouchableOpacity>
+          <TouchableOpacity
+            testID="delete-account-button"
+            accessibilityRole="button"
+            style={[styles.row, styles.nextRow, { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.border }]}
+            onPress={() => navigation.navigate('DeleteAccount')}
+          >
+            <View style={styles.rowLeft}>
+              <Trash2 size={20} color={theme.colors.error[500]} />
+              <Typography variant="body" color={theme.colors.error[500]} style={styles.rowText}>Delete account</Typography>
+            </View>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.section}>
@@ -78,22 +90,12 @@ export function SettingsScreen({ navigation }: SettingsStackScreenProps<'Setting
           </Typography>
           <TouchableOpacity 
             style={[styles.row, { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.border }]}
-            disabled={true}
+            accessibilityRole="button"
+            onPress={() => navigation.navigate('ReminderSettings')}
           >
             <View style={styles.rowLeft}>
               <Bell size={20} color={theme.colors.textSecondary} />
-              <Typography variant="body" style={styles.rowText}>Reminders (Coming soon)</Typography>
-            </View>
-            <ChevronRight size={20} color={theme.colors.textTertiary} />
-          </TouchableOpacity>
-
-          <TouchableOpacity 
-            style={[styles.row, { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.border, marginTop: 8 }]}
-            disabled={true}
-          >
-            <View style={styles.rowLeft}>
-              <Palette size={20} color={theme.colors.textSecondary} />
-              <Typography variant="body" style={styles.rowText}>Appearance (Coming soon)</Typography>
+              <Typography variant="body" style={styles.rowText}>Reminders</Typography>
             </View>
             <ChevronRight size={20} color={theme.colors.textTertiary} />
           </TouchableOpacity>
@@ -112,8 +114,17 @@ export function SettingsScreen({ navigation }: SettingsStackScreenProps<'Setting
               "See it. Save it. Apply on time."
             </Typography>
             <Typography variant="caption" color={theme.colors.textTertiary}>
-              Version 0.0.1
+              Version {appConfig.version}
             </Typography>
+            {!!appConfig.privacyPolicyUrl && (
+              <TouchableOpacity
+                accessibilityRole="link"
+                style={styles.privacy}
+                onPress={() => { Linking.openURL(appConfig.privacyPolicyUrl); }}
+              >
+                <Typography variant="bodySmall" color={theme.colors.primary[600]}>Privacy policy</Typography>
+              </TouchableOpacity>
+            )}
           </View>
         </View>
       </ScrollView>
@@ -143,6 +154,12 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 12,
     borderWidth: 1,
+  },
+  nextRow: {
+    marginTop: 8,
+  },
+  privacy: {
+    marginTop: 12,
   },
   rowLeft: {
     flexDirection: 'row',

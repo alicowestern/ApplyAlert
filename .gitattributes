@@ -1,0 +1,6 @@
+# Run on Linux, where Windows line endings break them
+gradlew text eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf
+Caddyfile text eol=lf
+deploy/* text eol=lf

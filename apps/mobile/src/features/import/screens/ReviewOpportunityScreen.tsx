@@ -4,6 +4,7 @@ import { ScreenContainer } from '../../../components/ScreenContainer';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useConfirmExtraction } from '../../../data/hooks/useExtractionHooks';
+import { parseLocalDate, zonedTimeToUtc } from '../../../domain/deadline-utils';
 import type { DeadlineKind } from '@applyalert/contracts';
 import type { AddStackScreenProps } from '../../../app/navigation/types';
 import { ChevronLeft, Info } from 'lucide-react-native';
@@ -26,7 +27,7 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
     }
 
     const localDate = date.trim();
-    if (localDate && !/^\d{4}-\d{2}-\d{2}$/.test(localDate)) {
+    if (localDate && !parseLocalDate(localDate)) {
       Alert.alert('Check the deadline', 'Enter the date as YYYY-MM-DD, for example 2027-01-31.');
       return;
     }
@@ -36,7 +37,10 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
     const localTime = localDate && time ? `${time[1]}${time[2] ?? ':00'}` : null;
     const aiKind = initialData.deadline?.kind;
     let kind: DeadlineKind;
-    if (localDate) kind = localTime && aiKind === 'EXACT_INSTANT' ? 'EXACT_INSTANT' : 'DATE_ONLY';
+    const timezone = initialData.deadline?.timezone || null;
+    const utcInstant = localTime && timezone ? zonedTimeToUtc(localDate, localTime, timezone) : null;
+    // Without an exact moment, treat it as a date so it still sorts and reminds correctly
+    if (localDate) kind = utcInstant ? 'EXACT_INSTANT' : 'DATE_ONLY';
     else kind = aiKind === 'ROLLING' || aiKind === 'CLOSED' ? aiKind : 'NONE_STATED';
 
     confirmExtraction.mutate(
@@ -55,8 +59,8 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
             originalText: localDate || null,
             localDate: localDate || null,
             localTime,
-            timezone: initialData.deadline?.timezone || null,
-            utcInstant: null,
+            timezone,
+            utcInstant,
             confidence: initialData.deadline?.confidence ?? 0.8,
             userConfirmed: true,
             evidence: initialData.deadline?.evidence || null,

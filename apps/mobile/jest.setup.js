@@ -21,16 +21,33 @@ jest.mock('react-native-mmkv', () => {
   };
 });
 
-// Mock @notifee/react-native for Jest environment
-jest.mock('@notifee/react-native', () => ({
-  displayNotification: jest.fn(),
-  createTriggerNotification: jest.fn(),
-  cancelNotification: jest.fn(),
-  cancelTriggerNotification: jest.fn(),
-  getTriggerNotificationIds: jest.fn().mockResolvedValue([]),
-  requestPermission: jest.fn().mockResolvedValue({ authorizationStatus: 1 }),
-  TriggerType: { TIMESTAMP: 0 },
-}));
+// In-memory stand-in for the device's notification scheduler
+jest.mock('react-native-notify-kit', () => {
+  const scheduled = new Map();
+  return {
+    __esModule: true,
+    TriggerType: { TIMESTAMP: 0 },
+    AlarmType: { SET_AND_ALLOW_WHILE_IDLE: 1 },
+    AndroidImportance: { HIGH: 4 },
+    AuthorizationStatus: { DENIED: 0, AUTHORIZED: 1 },
+    EventType: { PRESS: 1 },
+    default: {
+      createChannel: jest.fn(async () => 'channel'),
+      createTriggerNotification: jest.fn(async (notification, trigger) => {
+        scheduled.set(notification.id, { notification, trigger });
+        return notification.id;
+      }),
+      getTriggerNotifications: jest.fn(async () => [...scheduled.values()]),
+      cancelTriggerNotifications: jest.fn(async (ids) => ids.forEach((id) => scheduled.delete(id))),
+      requestPermission: jest.fn(async () => ({ authorizationStatus: 1 })),
+      getNotificationSettings: jest.fn(async () => ({ authorizationStatus: 1 })),
+      getInitialNotification: jest.fn(async () => null),
+      openNotificationSettings: jest.fn(),
+      onForegroundEvent: jest.fn(),
+      onBackgroundEvent: jest.fn(),
+    },
+  };
+});
 
 // Mock react-native-keychain for Jest environment
 jest.mock('react-native-keychain', () => {

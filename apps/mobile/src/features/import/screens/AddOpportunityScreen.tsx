@@ -1,18 +1,13 @@
 /**
  * Add Opportunity screen — where users import opportunities.
- *
- * Will eventually support:
- * - Paste link/text
- * - Pick image
- * - Pick PDF
- * - Receive shared content
  */
 
 import React from 'react';
-import { StyleSheet, View, TouchableOpacity } from 'react-native';
+import { Alert, StyleSheet, View, TouchableOpacity } from 'react-native';
 import { ScreenContainer } from '../../../components/ScreenContainer';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
+import { pickImage, pickPdf } from '../../../services/pickers';
 import type { AddStackScreenProps } from '../../../app/navigation/types';
 import { Link, Image as ImageIcon, FileText, PenTool, LucideIcon, Lock } from 'lucide-react-native';
 
@@ -71,6 +66,15 @@ export function AddOpportunityScreen({ navigation }: AddStackScreenProps<'AddMai
   const theme = useAppTheme();
 
 
+  const handlePick = async (picker: typeof pickImage) => {
+    try {
+      const sharedContent = await picker();
+      if (sharedContent) navigation.navigate('SharePreview', { sharedContent });
+    } catch (e) {
+      Alert.alert('Could not open the file', e instanceof Error ? e.message : undefined);
+    }
+  };
+
   const handleManualAdd = () => {
     navigation.navigate('ManualAdd');
   };
@@ -103,7 +107,7 @@ export function AddOpportunityScreen({ navigation }: AddStackScreenProps<'AddMai
           IconComponent={ImageIcon}
           label="Image"
           description="Select a screenshot or photo of the opportunity"
-          disabled={true}
+          onPress={() => handlePick(pickImage)}
         />
 
         <ImportOption
@@ -111,7 +115,7 @@ export function AddOpportunityScreen({ navigation }: AddStackScreenProps<'AddMai
           IconComponent={FileText}
           label="PDF Document"
           description="Select a PDF with opportunity details"
-          disabled={true}
+          onPress={() => handlePick(pickPdf)}
         />
 
         <ImportOption

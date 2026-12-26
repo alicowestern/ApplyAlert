@@ -10,6 +10,7 @@ import { StorageDocumentSchema, CURRENT_SCHEMA_VERSION, OPPORTUNITIES_STORAGE_KE
 
 export class MmkvOpportunityRepository implements OpportunityRepository {
   private storage: MMKV;
+  private readonly listeners = new Set<() => void>();
 
   constructor() {
     this.storage = createMMKV({
@@ -51,6 +52,7 @@ export class MmkvOpportunityRepository implements OpportunityRepository {
   private writeDocument(doc: StorageDocument): Result<void> {
     try {
       this.storage.set(OPPORTUNITIES_STORAGE_KEY, JSON.stringify(doc));
+      this.listeners.forEach((listener) => listener());
       return ok(undefined);
     } catch (e) {
       const error = e instanceof Error ? e : new Error('Failed to write to storage');
@@ -115,6 +117,13 @@ export class MmkvOpportunityRepository implements OpportunityRepository {
     }
     
     return this.writeDocument(doc);
+  }
+
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
   async clear(): Promise<Result<void>> {

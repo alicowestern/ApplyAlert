@@ -8,14 +8,14 @@ ApplyAlert bridges the gap between "I found this opportunity" and "I successfull
 
 - **Monorepo** managed by pnpm workspaces
 - **Mobile app**: React Native 0.87 + TypeScript (strict mode, offline-first with MMKV)
-- **Backend API**: NestJS 10 + PostgreSQL + Prisma ORM in `apps/api/`
+- **Backend API**: NestJS 11 + PostgreSQL + Prisma ORM in `apps/api/`
 - **Shared packages**: Domain types (`@applyalert/contracts`), validation (`@applyalert/validation`), shared configs (`@applyalert/config`)
 
 See [docs/architecture.md](docs/architecture.md) for detailed architecture documentation.
 
 ## Prerequisites
 
-- **Node.js** >= 18.0.0 (v20 recommended)
+- **Node.js** >= 22
 - **pnpm** >= 9.0.0 (`npm install -g pnpm@9`)
 - **PostgreSQL 16** (via Docker or local installation)
 - **Java** JDK 17 (Temurin recommended, for mobile)
@@ -98,6 +98,7 @@ pnpm mobile:android
 
 ## Documentation
 
+- [Going live](docs/deployment.md)
 - [Architecture](docs/architecture.md)
 - [Product Specification](docs/product.md)
 - [Architectural Decisions](docs/decisions/)
@@ -105,6 +106,7 @@ pnpm mobile:android
   - [ADR-002: Modular Monolith Backend with NestJS](docs/decisions/002-backend-monolith-nestjs.md)
   - [ADR-003: PostgreSQL, Prisma, and Deadline Preservation](docs/decisions/003-postgresql-prisma-deadline-preservation.md)
   - [ADR-004: Offline-First Mobile and API Sync Architecture](docs/decisions/004-offline-first-sync-architecture.md)
+  - [ADR-006: On-device reminders](docs/decisions/006-on-device-reminders.md)
 
 ## License
 

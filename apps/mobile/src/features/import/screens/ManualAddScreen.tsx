@@ -8,6 +8,7 @@ import { injectSeedData } from '../../../data/seed/devSeedData';
 import { useQueryClient } from '@tanstack/react-query';
 import { opportunityKeys } from '../../../data/hooks/queryKeys';
 import type { AddStackScreenProps } from '../../../app/navigation/types';
+import { parseLocalDate } from '../../../domain/deadline-utils';
 import { z } from 'zod';
 import { ChevronLeft } from 'lucide-react-native';
 
@@ -18,6 +19,7 @@ const FormSchema = z.object({
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be in YYYY-MM-DD format')
+    .refine((value) => parseLocalDate(value) !== null, 'This date does not exist')
     .optional()
     .or(z.literal('')),
 });
@@ -107,6 +109,7 @@ export function ManualAddScreen({ navigation }: AddStackScreenProps<'ManualAdd'>
           <Typography variant="bodySmall" color={theme.colors.textSecondary}>
             Add an opportunity manually
           </Typography>
+          {__DEV__ && (
           <TouchableOpacity 
             style={styles.injectButton} 
             onPress={async () => {
@@ -120,6 +123,7 @@ export function ManualAddScreen({ navigation }: AddStackScreenProps<'ManualAdd'>
               + Inject Seed Data
             </Typography>
           </TouchableOpacity>
+          )}
         </View>
 
         <View style={styles.form}>

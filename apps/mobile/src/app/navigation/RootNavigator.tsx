@@ -25,6 +25,9 @@ import { OpportunityDetailScreen } from '../../features/opportunity/screens/Oppo
 import { SettingsScreen } from '../../features/settings/screens/SettingsScreen';
 import { ArchivedOpportunitiesScreen } from '../../features/settings/screens/ArchivedOpportunitiesScreen';
 import { EditOpportunityScreen } from '../../features/opportunity/screens/EditOpportunityScreen';
+import { ReminderSettingsScreen } from '../../features/settings/screens/ReminderSettingsScreen';
+import { DeleteAccountScreen } from '../../features/settings/screens/DeleteAccountScreen';
+import { ReminderCoordinator } from '../../services/notifications/ReminderCoordinator';
 import { ShareImportCoordinator } from '../../services/sharing/ShareImportCoordinator';
 
 import type { RootTabParamList, HomeStackParamList, AddStackParamList, ApplicationsStackParamList, SettingsStackParamList } from './types';
@@ -86,6 +89,8 @@ function SettingsStackNavigator() {
     <SettingsStack.Navigator screenOptions={{ headerShown: false }}>
       <SettingsStack.Screen name="SettingsMain" component={SettingsScreen} />
       <SettingsStack.Screen name="ArchivedOpportunities" component={ArchivedOpportunitiesScreen} />
+      <SettingsStack.Screen name="ReminderSettings" component={ReminderSettingsScreen} />
+      <SettingsStack.Screen name="DeleteAccount" component={DeleteAccountScreen} />
     </SettingsStack.Navigator>
   );
 }
@@ -136,6 +141,7 @@ export function RootNavigator() {
     </Tab.Navigator>
     {/* Coordinator mounted here has access to global navigation state */}
     <ShareImportCoordinator />
+    <ReminderCoordinator />
     </>
   );
 }

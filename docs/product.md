@@ -66,15 +66,7 @@ Opportunity discovered
 
 ## Reminder Strategy
 
-| Time to Deadline | Reminders |
-|---|---|
-| > 45 days | 30d, 14d, 7d, 3d, 1d, deadline day |
-| 15â€“45 days | 14d, 7d, 3d, 1d, deadline day |
-| 8â€“14 days | 7d, 3d, 1d, deadline day |
-| 4â€“7 days | 3d, 1d, deadline day |
-| 2â€“3 days | 1d, deadline day |
-
-Hour-level reminders only when an actual deadline time is known.
+Reminders come 30, 14, 7, 3 and 1 day before the deadline, and on the day itself, at an hour the user chooses (09:00 by default, local time). When the exact deadline time is known and early, the last one moves to two hours before it.
 
 Marking an opportunity **Applied** cancels all future reminders.
 

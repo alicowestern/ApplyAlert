@@ -1,5 +1,7 @@
 # Task 8 Completion Summary
 
+> **Outdated.** Reminders are now planned and scheduled on the phone; see [ADR-006](decisions/006-on-device-reminders.md). Kept for history.
+
 ## 1. Implementation Summary
 Implemented a hybrid reminder architecture. The backend acts as the source of truth, persisting the reminder schedule for each opportunity. The mobile app synchronizes with this schedule and relies on standard Android APIs (via `@notifee/react-native`) to trigger local device notifications. This ensures reliability across Doze mode and device reboots without relying on brittle JS timers or requiring exact-alarm privileges.
 

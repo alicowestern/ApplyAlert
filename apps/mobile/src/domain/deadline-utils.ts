@@ -43,7 +43,7 @@ export function getLocalToday(now: Date = new Date()): string {
  * Parse a "YYYY-MM-DD" string to midnight-local Date (for day arithmetic only).
  * Returns null if the string is malformed.
  */
-function parseLocalDate(iso: string): Date | null {
+export function parseLocalDate(iso: string): Date | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
   if (!match) return null;
   const year = Number(match[1]);
@@ -55,6 +55,31 @@ function parseLocalDate(iso: string): Date | null {
     return null;
   }
   return date;
+}
+
+/**
+ * Convert a wall-clock time in an IANA timezone to a UTC instant.
+ * Returns null when the timezone or date isn't recognized.
+ */
+export function zonedTimeToUtc(localDate: string, localTime: string, timezone: string): string | null {
+  const target = Date.parse(`${localDate}T${localTime}Z`);
+  if (Number.isNaN(target) || !parseLocalDate(localDate)) return null;
+  try {
+    const format = new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone, hourCycle: 'h23',
+      year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+    });
+    const wallClock = (instant: number) => {
+      const part = Object.fromEntries(format.formatToParts(instant).map((p) => [p.type, Number(p.value)]));
+      return Date.UTC(part.year!, part.month! - 1, part.day!, part.hour! % 24, part.minute!, part.second!);
+    };
+    // The second pass corrects the offset when it changes near the target
+    let instant = target - (wallClock(target) - target);
+    instant += target - wallClock(instant);
+    return new Date(instant).toISOString();
+  } catch {
+    return null;
+  }
 }
 
 // ─── Core functions ───────────────────────────────────────────────

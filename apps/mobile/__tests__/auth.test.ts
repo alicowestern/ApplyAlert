@@ -28,7 +28,7 @@ const opportunity: Opportunity = {
 };
 const session = (id: string): AuthSession => ({
   token: `token-${id}`,
-  user: { id, email: `${id}@example.test`, displayName: null },
+  user: { id, email: `${id}@example.test`, displayName: null, hasPassword: true },
 });
 const login = async (id: string) => {
   jest.spyOn(defaultApiClient, 'login').mockResolvedValue(session(id));

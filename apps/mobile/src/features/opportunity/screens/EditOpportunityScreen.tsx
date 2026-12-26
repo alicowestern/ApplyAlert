@@ -6,6 +6,7 @@ import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useOpportunity } from '../../../data/hooks/useOpportunityQueries';
 import { useUpdateOpportunity } from '../../../data/hooks/useOpportunityMutations';
 import type { HomeStackScreenProps, ApplicationsStackScreenProps } from '../../../app/navigation/types';
+import { parseLocalDate } from '../../../domain/deadline-utils';
 import { z } from 'zod';
 import { ChevronLeft } from 'lucide-react-native';
 
@@ -16,6 +17,7 @@ const FormSchema = z.object({
   date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be in YYYY-MM-DD format')
+    .refine((value) => parseLocalDate(value) !== null, 'This date does not exist')
     .optional()
     .or(z.literal('')),
   summary: z.string().optional(),
@@ -85,12 +87,21 @@ export function EditOpportunityScreen({ route, navigation }: Props) {
           summary: summary.trim() || null,
           location: location.trim() || null,
           applicationUrl: url.trim() || null,
-          deadline: {
-            ...opportunity.deadline,
-            kind: date ? 'DATE_ONLY' : 'NONE_STATED',
-            originalText: date || opportunity.deadline.originalText,
-            localDate: date || null,
-          },
+          // An unchanged date must keep its time, timezone and rolling/closed kind
+          deadline:
+            date === (opportunity.deadline.localDate ?? '')
+              ? { ...opportunity.deadline, userConfirmed: true }
+              : {
+                  ...opportunity.deadline,
+                  kind: date ? 'DATE_ONLY' : 'NONE_STATED',
+                  originalText: date || opportunity.deadline.originalText,
+                  localDate: date || null,
+                  localTime: null,
+                  timezone: null,
+                  utcInstant: null,
+                  confidence: 1,
+                  userConfirmed: true,
+                },
         },
       },
       {
