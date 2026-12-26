@@ -70,6 +70,7 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
       },
       {
         onSuccess: () => {
+          navigation.popToTop();
           navigation.navigate('Home', {
             screen: 'HomeMain',
           });
