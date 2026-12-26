@@ -227,7 +227,7 @@ export function AuthScreen() {
             <Typography
               testID="auth-error"
               variant="bodySmall"
-              color={theme.colors.error[500]}
+              color={theme.colors.error}
               style={styles.message}
               accessibilityLiveRegion="polite"
             >

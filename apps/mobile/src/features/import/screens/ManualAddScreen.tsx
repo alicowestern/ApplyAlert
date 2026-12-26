@@ -85,6 +85,7 @@ export function ManualAddScreen({ navigation }: AddStackScreenProps<'ManualAdd'>
       },
       {
         onSuccess: () => {
+          navigation.popToTop(); // Otherwise the Add tab reopens this filled-in form
           navigation.navigate('Home', {
             screen: 'HomeMain',
           });

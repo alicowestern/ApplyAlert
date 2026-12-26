@@ -227,11 +227,11 @@ export function ImportProcessingScreen({
           <View
             style={[
               styles.card,
-              { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.error[200] },
+              { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.error },
             ]}
           >
             <View style={[styles.iconCircle, { backgroundColor: '#FEE2E2' }]}>
-              <AlertTriangle size={36} color={theme.colors.error[500]} />
+              <AlertTriangle size={36} color={theme.colors.error} />
             </View>
             <Typography variant="heading2" style={styles.statusTitle}>
               {imp?.status === 'FAILED' ? 'Ingestion Failed' : 'Extraction Failed'}

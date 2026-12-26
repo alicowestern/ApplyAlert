@@ -64,12 +64,12 @@ export function DeleteAccountScreen({ navigation }: SettingsStackScreenProps<'De
           </>
         )}
         {error && (
-          <Typography variant="bodySmall" color={theme.colors.error[500]} style={styles.error}>{error}</Typography>
+          <Typography variant="bodySmall" color={theme.colors.error} style={styles.error}>{error}</Typography>
         )}
         <TouchableOpacity
           testID="delete-submit"
           accessibilityRole="button"
-          style={[styles.button, { backgroundColor: theme.colors.error[500] }, busy && styles.busy]}
+          style={[styles.button, { backgroundColor: theme.colors.error }, busy && styles.busy]}
           onPress={confirm}
           disabled={busy}
         >

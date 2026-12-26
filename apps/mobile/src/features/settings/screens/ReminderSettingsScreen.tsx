@@ -45,10 +45,10 @@ export function ReminderSettingsScreen({ navigation }: SettingsStackScreenProps<
         {enabled && !allowed && (
           <TouchableOpacity
             accessibilityRole="button"
-            style={[styles.warning, { borderColor: theme.colors.error[500] }]}
+            style={[styles.warning, { borderColor: theme.colors.error }]}
             onPress={() => { openNotificationSettings(); }}
           >
-            <Typography variant="body" color={theme.colors.error[500]}>
+            <Typography variant="body" color={theme.colors.error}>
               Notifications are blocked for ApplyAlert, so reminders can't be shown. Tap to open settings.
             </Typography>
           </TouchableOpacity>

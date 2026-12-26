@@ -2,7 +2,7 @@ import React from 'react';
 import { render, screen } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { HomeScreen } from '../src/features/home/screens/HomeScreen';
+import { greeting, HomeScreen } from '../src/features/home/screens/HomeScreen';
 
 jest.mock('../src/data/hooks/useOpportunityQueries', () => ({
   useSortedOpportunities: jest.fn(() => ({
@@ -57,6 +57,12 @@ const mockProps: any = {
 import { useSortedOpportunities } from '../src/data/hooks/useOpportunityQueries';
 
 describe('HomeScreen', () => {
+  it('greets by time of day', () => {
+    expect([0, 11, 12, 17, 18, 23].map(greeting)).toEqual([
+      'Good morning', 'Good morning', 'Good afternoon', 'Good afternoon', 'Good evening', 'Good evening',
+    ]);
+  });
+
   it('renders empty state when no opportunities exist', () => {
     (useSortedOpportunities as jest.Mock).mockReturnValue({
       data: [],

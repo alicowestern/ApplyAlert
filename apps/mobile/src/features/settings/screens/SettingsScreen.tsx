@@ -62,8 +62,8 @@ export function SettingsScreen({ navigation }: SettingsStackScreenProps<'Setting
             onPress={() => navigation.navigate('DeleteAccount')}
           >
             <View style={styles.rowLeft}>
-              <Trash2 size={20} color={theme.colors.error[500]} />
-              <Typography variant="body" color={theme.colors.error[500]} style={styles.rowText}>Delete account</Typography>
+              <Trash2 size={20} color={theme.colors.error} />
+              <Typography variant="body" color={theme.colors.error} style={styles.rowText}>Delete account</Typography>
             </View>
           </TouchableOpacity>
         </View>

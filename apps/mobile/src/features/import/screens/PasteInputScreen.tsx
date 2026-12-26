@@ -174,7 +174,7 @@ export function PasteInputScreen({ route, navigation }: AddStackScreenProps<'Pas
                   styles.urlInput,
                   {
                     backgroundColor: theme.colors.surfaceElevated,
-                    borderColor: errorMessage ? theme.colors.error[500] : theme.colors.border,
+                    borderColor: errorMessage ? theme.colors.error : theme.colors.border,
                     color: theme.colors.textPrimary,
                     borderRadius: theme.radius.md,
                   },
@@ -208,7 +208,7 @@ export function PasteInputScreen({ route, navigation }: AddStackScreenProps<'Pas
                   styles.textAreaInput,
                   {
                     backgroundColor: theme.colors.surfaceElevated,
-                    borderColor: errorMessage ? theme.colors.error[500] : theme.colors.border,
+                    borderColor: errorMessage ? theme.colors.error : theme.colors.border,
                     color: theme.colors.textPrimary,
                     borderRadius: theme.radius.md,
                   },
@@ -226,8 +226,8 @@ export function PasteInputScreen({ route, navigation }: AddStackScreenProps<'Pas
           )}
 
           {errorMessage && (
-            <View style={[styles.errorBanner, { backgroundColor: theme.colors.error[50] || '#FEE2E2' }]}>
-              <Typography variant="bodySmall" color={theme.colors.error[500]}>
+            <View style={styles.errorBanner}>
+              <Typography variant="bodySmall" color={theme.colors.error}>
                 {errorMessage}
               </Typography>
             </View>
@@ -331,6 +331,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
   errorBanner: {
+    backgroundColor: '#FEE2E2',
     padding: 12,
     borderRadius: 8,
     marginBottom: 16,

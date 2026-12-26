@@ -10,6 +10,11 @@ import { classifyDeadline } from '../../../domain/deadline-classification';
 import type { HomeStackScreenProps } from '../../../app/navigation/types';
 import { CheckCircle2, Calendar } from 'lucide-react-native';
 
+export function greeting(hour: number): string {
+  if (hour < 12) return 'Good morning';
+  return hour < 18 ? 'Good afternoon' : 'Good evening';
+}
+
 export function HomeScreen({ navigation }: HomeStackScreenProps<'HomeMain'>) {
   const theme = useAppTheme();
   const { data: opportunities, isLoading } = useSortedOpportunities();
@@ -70,7 +75,7 @@ export function HomeScreen({ navigation }: HomeStackScreenProps<'HomeMain'>) {
     <ScreenContainer testID="home-screen">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
-          <Typography variant="heading1">Good morning</Typography>
+          <Typography variant="heading1">{greeting(new Date().getHours())}</Typography>
           <Typography
             variant="bodySmall"
             color={theme.colors.textSecondary}
