@@ -9,6 +9,7 @@ import type {
 } from '@applyalert/contracts';
 import { ConfirmExtractionDtoSchema } from '@applyalert/validation';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ExampleBody } from '../../common/docs/body-examples';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { AuthenticatedUser } from '../auth/auth.guard';
 import { ExtractionsService } from './extractions.service';
@@ -41,6 +42,7 @@ export class ExtractionsController {
 
   @Post('extractions/:id/confirm')
   @ApiOperation({ summary: 'Confirm extraction and create Opportunity' })
+  @ExampleBody('confirmExtraction')
   async confirmExtraction(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,

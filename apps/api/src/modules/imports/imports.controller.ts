@@ -11,10 +11,11 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiOperation, ApiConsumes } from '@nestjs/swagger';
+import { ApiBody, ApiTags, ApiOperation, ApiConsumes } from '@nestjs/swagger';
 import { ImportsService } from './imports.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../auth/auth.guard';
+import { ExampleBody } from '../../common/docs/body-examples';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import {
   CreateTextImportSchema,
@@ -47,6 +48,7 @@ export class ImportsController {
 
   @Post('text')
   @ApiOperation({ summary: 'Create and process a text import' })
+  @ExampleBody('textImport')
   @UsePipes(new ZodValidationPipe(CreateTextImportSchema))
   async createText(
     @CurrentUser() user: AuthenticatedUser,
@@ -58,6 +60,7 @@ export class ImportsController {
 
   @Post('url')
   @ApiOperation({ summary: 'Create and process a URL import' })
+  @ExampleBody('urlImport')
   @UsePipes(new ZodValidationPipe(CreateUrlImportSchema))
   async createUrl(
     @CurrentUser() user: AuthenticatedUser,
@@ -70,6 +73,7 @@ export class ImportsController {
   @Post('file')
   @ApiOperation({ summary: 'Upload and process a file import (PDF or Image)' })
   @ApiConsumes('multipart/form-data')
+  @ApiBody({ schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } } })
   @UseInterceptors(
     FileInterceptor('file', {
       limits: {

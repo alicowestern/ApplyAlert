@@ -14,6 +14,7 @@ import {
 import { OpportunitiesService } from './opportunities.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { AuthenticatedUser } from '../auth/auth.guard';
+import { ExampleBody } from '../../common/docs/body-examples';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import {
   CreateOpportunityDtoSchema,
@@ -42,6 +43,7 @@ export class OpportunitiesController {
 
   @Post()
   @ApiOperation({ summary: 'Create a new opportunity' })
+  @ExampleBody('createOpportunity')
   @SwaggerApiResponse({ status: 201, description: 'The opportunity has been successfully created.' })
   @UsePipes(new ZodValidationPipe(CreateOpportunityDtoSchema))
   async create(
@@ -75,6 +77,7 @@ export class OpportunitiesController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update an opportunity' })
+  @ExampleBody('updateOpportunity')
   @UsePipes(new ZodValidationPipe(UpdateOpportunityDtoSchema))
   async update(
     @CurrentUser() user: AuthenticatedUser,
@@ -87,6 +90,7 @@ export class OpportunitiesController {
 
   @Patch(':id/status')
   @ApiOperation({ summary: 'Update opportunity application status' })
+  @ExampleBody('updateStatus')
   @UsePipes(new ZodValidationPipe(UpdateStatusDtoSchema))
   async updateStatus(
     @CurrentUser() user: AuthenticatedUser,

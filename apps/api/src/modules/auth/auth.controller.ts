@@ -24,6 +24,7 @@ import {
 } from '@applyalert/validation';
 import { MailService } from '../../mail/mail.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { ExampleBody } from '../../common/docs/body-examples';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { AccountService } from './account.service';
 import { AuthenticatedUser, getBearerToken, Public } from './auth.guard';
@@ -49,6 +50,7 @@ export class AuthController {
   @StrictLimit()
   @Post('register')
   @ApiOperation({ summary: 'Create an account with email and password' })
+  @ExampleBody('register')
   async register(
     @Body(new ZodValidationPipe(RegisterSchema)) dto: EmailCredentialsDto,
   ): Promise<ApiResponse<AuthSession>> {
@@ -60,6 +62,7 @@ export class AuthController {
   @Post('login')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Sign in with email and password' })
+  @ExampleBody('login')
   async login(
     @Body(new ZodValidationPipe(LoginSchema)) dto: EmailCredentialsDto,
   ): Promise<ApiResponse<AuthSession>> {
@@ -83,6 +86,7 @@ export class AuthController {
   @Post('delete-account')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Permanently delete the account and all its data' })
+  @ExampleBody('deleteAccount')
   async deleteAccount(
     @CurrentUser() user: AuthenticatedUser,
     @Body(new ZodValidationPipe(DeleteAccountSchema)) dto: DeleteAccountDto,
@@ -95,6 +99,7 @@ export class AuthController {
   @Post('password-reset/request')
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({ summary: 'Email a password reset code, if the account exists' })
+  @ExampleBody('passwordResetRequest')
   requestPasswordReset(@Body(new ZodValidationPipe(PasswordResetRequestSchema)) dto: PasswordResetRequestDto): void {
     // Not awaited: response time would reveal whether the account exists
     this.accounts
@@ -107,6 +112,7 @@ export class AuthController {
   @Post('password-reset/confirm')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Set a new password with the emailed code; signs out other devices' })
+  @ExampleBody('passwordResetConfirm')
   async confirmPasswordReset(
     @Body(new ZodValidationPipe(PasswordResetConfirmSchema)) dto: PasswordResetConfirmDto,
   ): Promise<ApiResponse<AuthSession>> {
@@ -148,6 +154,7 @@ export class AuthController {
   @Post('linkedin/exchange')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Exchange the LinkedIn one-time code for a session' })
+  @ExampleBody('linkedInExchange')
   async linkedInExchange(
     @Body(new ZodValidationPipe(LinkedInExchangeSchema)) dto: LinkedInExchangeDto,
   ): Promise<ApiResponse<AuthSession>> {
