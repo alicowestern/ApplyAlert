@@ -17,7 +17,7 @@ The API applies database migrations when it starts. HTTPS certificates are autom
 - **Restore:** `docker compose exec -T db pg_restore -U applyalert -d applyalert --clean < backups/<file>.dump`. Try it once before launch.
 - **Monitoring:** point an uptime monitor at the `health/ready` address. Read logs with `docker compose logs api`.
 - **One server only:** uploads and rate limits are local to one API process. Running several needs shared file storage and a shared rate-limit store.
-- **OpenAI:** set a monthly spending limit in the OpenAI dashboard as well.
+- **AI import:** set `GEMINI_API_KEY` or `OPENAI_API_KEY`, and a monthly spending limit with that provider. On Gemini's free tier Google may use imported content to improve its products; the paid tier does not. Read Google's terms before using the free tier in a public app.
 
 ### LinkedIn sign-in (optional)
 

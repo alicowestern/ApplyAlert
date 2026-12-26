@@ -5,24 +5,27 @@ import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useConfirmExtraction } from '../../../data/hooks/useExtractionHooks';
 import { parseLocalDate, zonedTimeToUtc } from '../../../domain/deadline-utils';
+import { confidenceLabel, summaryWithChecklists, warningMessages } from '../../../domain/extraction-review';
 import type { DeadlineKind } from '@applyalert/contracts';
 import type { AddStackScreenProps } from '../../../app/navigation/types';
-import { ChevronLeft, Info } from 'lucide-react-native';
+import { AlertTriangle, ChevronLeft, Sparkles } from 'lucide-react-native';
 
 export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenProps<'ReviewOpportunity'>) {
-  const { initialData } = route.params;
+  const { extractionId, result, warnings, confidenceLevel } = route.params;
   const theme = useAppTheme();
   const confirmExtraction = useConfirmExtraction();
 
-  const [title, setTitle] = useState(initialData.title || '');
-  const [organization, setOrganization] = useState(initialData.organization || '');
-  const [url, setUrl] = useState(initialData.url || '');
-  const [date, setDate] = useState(initialData.date || '');
-  const [opportunityType] = useState(initialData.opportunityType || 'OTHER');
+  const candidates = [result.primaryDeadline, ...result.alternativeDeadlines].filter((d) => d !== null);
+  const [title, setTitle] = useState(result.title ?? '');
+  const [organization, setOrganization] = useState(result.organization ?? '');
+  const [url, setUrl] = useState(result.applicationUrl ?? '');
+  const [deadline, setDeadline] = useState(result.primaryDeadline);
+  const [date, setDate] = useState(deadline?.date ?? '');
+  const messages = warningMessages(warnings);
 
   const handleSave = () => {
-    if (!initialData.extractionId) {
-      Alert.alert('Error', 'Missing extraction reference');
+    if (!title.trim()) {
+      Alert.alert('Add a title', 'Give this opportunity a name so you can find it later.');
       return;
     }
 
@@ -33,11 +36,11 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
     }
 
     // The AI may return HH:mm; storage requires HH:mm:ss
-    const time = /^(\d{2}:\d{2})(:\d{2})?$/.exec(initialData.deadline?.time ?? '');
+    const time = /^(\d{2}:\d{2})(:\d{2})?$/.exec(deadline?.time ?? '');
     const localTime = localDate && time ? `${time[1]}${time[2] ?? ':00'}` : null;
-    const aiKind = initialData.deadline?.kind;
+    const aiKind = deadline?.kind;
     let kind: DeadlineKind;
-    const timezone = initialData.deadline?.timezone || null;
+    const timezone = deadline?.timezone || null;
     const utcInstant = localTime && timezone ? zonedTimeToUtc(localDate, localTime, timezone) : null;
     // Without an exact moment, treat it as a date so it still sorts and reminds correctly
     if (localDate) kind = utcInstant ? 'EXACT_INSTANT' : 'DATE_ONLY';
@@ -45,14 +48,14 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
 
     confirmExtraction.mutate(
       {
-        extractionId: initialData.extractionId,
+        extractionId,
         dto: {
           title: title.trim(),
           organization: organization.trim() || null,
-          opportunityType: opportunityType,
-          summary: initialData.summary || null,
-          location: initialData.location || null,
-          funding: initialData.funding || null,
+          opportunityType: result.opportunityType ?? 'OTHER',
+          summary: summaryWithChecklists(result.summary, result.eligibility, result.requiredDocuments),
+          location: result.location || null,
+          funding: result.funding || null,
           applicationUrl: url.trim() || null,
           deadline: {
             kind,
@@ -61,9 +64,10 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
             localTime,
             timezone,
             utcInstant,
-            confidence: initialData.deadline?.confidence ?? 0.8,
+            confidence: deadline?.confidence ?? 0.8,
             userConfirmed: true,
-            evidence: initialData.deadline?.evidence || null,
+            // The quote only supports the date it was found with
+            evidence: (localDate === (deadline?.date ?? '') && deadline?.evidence) || null,
             alternativeCandidates: [],
           },
         }
@@ -92,12 +96,21 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
 
         <View style={styles.header}>
           <Typography variant="heading1">Review Details</Typography>
-          <View style={[styles.infoBox, { backgroundColor: theme.colors.primary[50], borderColor: theme.colors.primary[100] }]}>
-            <Info size={16} color={theme.colors.primary[600]} style={styles.infoIcon} />
-            <Typography variant="bodySmall" color={theme.colors.primary[700]} style={styles.infoText}>
-              We extracted these details from your content. Please review and correct them if necessary before saving.
-            </Typography>
+          <View style={[styles.banner, { backgroundColor: theme.colors.primary[50], borderColor: theme.colors.primary[100] }]}>
+            <Sparkles size={18} color={theme.colors.primary[600]} />
+            <View style={styles.flex}>
+              <Typography variant="label" color={theme.colors.primary[700]}>{confidenceLabel(confidenceLevel)}</Typography>
+              <Typography variant="bodySmall" color={theme.colors.primary[700]}>
+                AI filled this in from your content. Check it before saving.
+              </Typography>
+            </View>
           </View>
+          {messages.map((message) => (
+            <View key={message} style={[styles.banner, styles.warning]}>
+              <AlertTriangle size={18} color="#92400E" />
+              <Typography variant="bodySmall" color="#92400E" style={styles.flex}>{message}</Typography>
+            </View>
+          ))}
         </View>
 
         <View style={styles.form}>
@@ -140,16 +153,52 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
           </View>
 
           <View style={styles.inputGroup}>
-            <Typography variant="label">Deadline Date</Typography>
+            <Typography variant="label">Deadline (YYYY-MM-DD)</Typography>
             <TextInput
-              style={[
-                styles.input, 
-                { borderColor: theme.colors.border, color: theme.colors.textPrimary }
-              ]}
+              testID="review-date"
+              style={[styles.input, { borderColor: theme.colors.border, color: theme.colors.textPrimary }]}
               value={date}
               onChangeText={setDate}
+              placeholder="No deadline"
+              placeholderTextColor={theme.colors.textTertiary}
             />
+            {deadline?.time && date === deadline.date && (
+              <Typography variant="bodySmall" color={theme.colors.textSecondary}>
+                {`At ${deadline.time.slice(0, 5)}${deadline.timezone ? ` (${deadline.timezone})` : ''}`}
+              </Typography>
+            )}
+            {candidates.length > 1 && candidates.map((candidate, index) => {
+              const selected = candidate === deadline;
+              return (
+                <TouchableOpacity
+                  key={index}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  style={[styles.option, { borderColor: selected ? theme.colors.primary[500] : theme.colors.border }]}
+                  onPress={() => {
+                    setDeadline(candidate);
+                    setDate(candidate.date ?? '');
+                  }}
+                >
+                  <Typography variant="label" color={selected ? theme.colors.primary[700] : theme.colors.textPrimary}>
+                    {candidate.date ?? 'No fixed date'}
+                  </Typography>
+                  <Typography variant="bodySmall" color={theme.colors.textSecondary} style={styles.flex}>
+                    {candidate.label ?? (index === 0 ? 'Main deadline' : 'Other date')}
+                  </Typography>
+                </TouchableOpacity>
+              );
+            })}
+            {deadline?.evidence && (
+              <View style={[styles.quote, { borderLeftColor: theme.colors.primary[500] }]}>
+                <Typography variant="caption" color={theme.colors.textSecondary}>Found in the source</Typography>
+                <Typography variant="body">{`“${deadline.evidence}”`}</Typography>
+              </View>
+            )}
           </View>
+
+          <Checklist title="Documents to prepare" items={result.requiredDocuments} />
+          <Checklist title="Who can apply" items={result.eligibility} />
 
           <TouchableOpacity 
             style={[
@@ -169,6 +218,16 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
   );
 }
 
+function Checklist({ title, items }: { title: string; items: readonly string[] }) {
+  if (items.length === 0) return null;
+  return (
+    <View style={styles.inputGroup}>
+      <Typography variant="label">{title}</Typography>
+      {items.map((item) => <Typography key={item} variant="body">{`•  ${item}`}</Typography>)}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 40,
@@ -184,19 +243,33 @@ const styles = StyleSheet.create({
   header: {
     marginBottom: 32,
   },
-  infoBox: {
+  banner: {
     flexDirection: 'row',
+    gap: 10,
     padding: 12,
     borderRadius: 8,
     borderWidth: 1,
     marginTop: 12,
   },
-  infoIcon: {
-    marginTop: 2,
-    marginRight: 8,
+  warning: {
+    backgroundColor: '#FEF3C7',
+    borderColor: '#FDE68A',
   },
-  infoText: {
+  flex: {
     flex: 1,
+  },
+  option: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    borderWidth: 1,
+    borderRadius: 8,
+    padding: 12,
+  },
+  quote: {
+    borderLeftWidth: 3,
+    paddingLeft: 12,
+    paddingVertical: 4,
   },
   form: {
     gap: 24,

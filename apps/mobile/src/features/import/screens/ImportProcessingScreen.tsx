@@ -13,10 +13,8 @@ import { useImport, useCancelImport } from '../../../data/hooks/useImportHooks';
 import { useExtraction, useTriggerExtraction } from '../../../data/hooks/useExtractionHooks';
 import type { AddStackScreenProps } from '../../../app/navigation/types';
 import {
-  CheckCircle2,
   AlertTriangle,
   XCircle,
-  ArrowRight,
   RefreshCw,
   Slash,
 } from 'lucide-react-native';
@@ -53,27 +51,12 @@ export function ImportProcessingScreen({
     }
   }, [imp?.status, imp?.id, triggerExtraction]);
 
-  const handleProceedToReview = () => {
-    if (!ext?.result) return;
-    const result = ext.result;
-    const primary = result.primaryDeadline;
-    
-    navigation.replace('ReviewOpportunity', {
-      initialData: {
-        title: result.title || imp?.fileName?.replace(/\.[^/.]+$/, '') || '',
-        organization: result.organization || '',
-        url: result.applicationUrl || '',
-        date: primary?.date || '',
-        importId: imp?.id,
-        extractionId: ext.id,
-        opportunityType: result.opportunityType || 'OTHER',
-        summary: result.summary || '',
-        location: result.location || '',
-        funding: result.funding,
-        deadline: primary,
-      },
-    });
-  };
+  // Nothing to decide here once the AI is done, so go straight to the review
+  useEffect(() => {
+    if (ext?.status !== 'READY_FOR_REVIEW' || !ext.result) return;
+    const { id, result, warnings, confidenceLevel } = ext;
+    navigation.replace('ReviewOpportunity', { extractionId: id, result, warnings, confidenceLevel });
+  }, [ext, navigation]);
 
   const handleCancel = () => {
     if (imp?.id) {
@@ -86,10 +69,7 @@ export function ImportProcessingScreen({
       <ScrollView contentContainerStyle={styles.scrollContent}>
         {/* Header */}
         <View style={styles.header}>
-          <Typography variant="heading2">Processing Import</Typography>
-          <Typography variant="bodySmall" color={theme.colors.textSecondary}>
-            ID: {importId ? `${importId.slice(0, 8)}...` : ''}
-          </Typography>
+          <Typography variant="heading2">Adding your opportunity</Typography>
         </View>
 
         {/* Dynamic State Display */}
@@ -104,7 +84,7 @@ export function ImportProcessingScreen({
               <ActivityIndicator size="large" color={theme.colors.primary[500]} />
             </View>
             <Typography variant="heading3" style={styles.statusTitle}>
-              {isIngesting ? 'Ingesting Source...' : 'Extracting Data with AI...'}
+              {isIngesting ? 'Reading your content…' : 'Finding the deadline…'}
             </Typography>
             <Typography
               variant="bodySmall"
@@ -112,8 +92,8 @@ export function ImportProcessingScreen({
               style={styles.statusSubtitle}
             >
               {isIngesting 
-                ? 'We are safely verifying the source, acquiring text, and generating provenance evidence.' 
-                : 'AI is analyzing the content and extracting structured opportunity data...'}
+                ? 'Opening the source and picking out the text.'
+                : 'AI is looking for the deadline, who can apply, and the documents you need. This usually takes a few seconds.'}
             </Typography>
 
             {isIngesting && (
@@ -135,94 +115,6 @@ export function ImportProcessingScreen({
           </View>
         )}
 
-        {ext?.status === 'READY_FOR_REVIEW' && imp && (
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.primary[200] },
-            ]}
-          >
-            <View style={[styles.iconCircle, { backgroundColor: '#DEF7EC' }]}>
-              <CheckCircle2 size={36} color="#0E9F6E" />
-            </View>
-            <Typography variant="heading2" style={styles.statusTitle}>
-              Extraction Complete
-            </Typography>
-            <Typography
-              variant="bodySmall"
-              color={theme.colors.textSecondary}
-              style={styles.statusSubtitle}
-            >
-              Data has been successfully extracted. Ready for your review.
-            </Typography>
-
-            {/* Ingestion Evidence Summary */}
-            <View
-              style={[
-                styles.detailsBox,
-                { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-              ]}
-            >
-              <View style={styles.detailRow}>
-                <Typography variant="caption" color={theme.colors.textSecondary}>
-                  SOURCE TYPE
-                </Typography>
-                <Typography variant="bodySmall" color={theme.colors.textPrimary}>
-                  {imp.inputType}
-                </Typography>
-              </View>
-
-              {imp.fileName && (
-                <View style={styles.detailRow}>
-                  <Typography variant="caption" color={theme.colors.textSecondary}>
-                    FILE NAME
-                  </Typography>
-                  <Typography variant="bodySmall" color={theme.colors.textPrimary}>
-                    {imp.fileName}
-                  </Typography>
-                </View>
-              )}
-
-              {imp.fileSize && (
-                <View style={styles.detailRow}>
-                  <Typography variant="caption" color={theme.colors.textSecondary}>
-                    FILE SIZE
-                  </Typography>
-                  <Typography variant="bodySmall" color={theme.colors.textPrimary}>
-                    {Math.round(imp.fileSize / 1024)} KB
-                  </Typography>
-                </View>
-              )}
-
-              {imp.contentHash && (
-                <View style={styles.detailRow}>
-                  <Typography variant="caption" color={theme.colors.textSecondary}>
-                    CONTENT SHA-256
-                  </Typography>
-                  <Typography variant="caption" color={theme.colors.textSecondary}>
-                    {imp.contentHash.slice(0, 16)}...
-                  </Typography>
-                </View>
-              )}
-            </View>
-
-            <TouchableOpacity
-              testID="proceed-to-review-button"
-              style={[
-                styles.actionButton,
-                { backgroundColor: theme.colors.primary[600], borderRadius: theme.radius.md },
-              ]}
-              onPress={handleProceedToReview}
-              activeOpacity={0.8}
-            >
-              <Typography variant="heading3" color="#FFFFFF" style={{ marginRight: 8 }}>
-                Proceed to Review
-              </Typography>
-              <ArrowRight size={20} color="#FFFFFF" />
-            </TouchableOpacity>
-          </View>
-        )}
-
         {(imp?.status === 'FAILED' || extractionError) && imp && (
           <View
             style={[
@@ -234,7 +126,7 @@ export function ImportProcessingScreen({
               <AlertTriangle size={36} color={theme.colors.error} />
             </View>
             <Typography variant="heading2" style={styles.statusTitle}>
-              {imp?.status === 'FAILED' ? 'Ingestion Failed' : 'Extraction Failed'}
+              {imp?.status === 'FAILED' ? 'We could not read this' : 'The AI could not finish'}
             </Typography>
             <Typography
               variant="bodySmall"
@@ -243,19 +135,6 @@ export function ImportProcessingScreen({
             >
               {imp?.status === 'FAILED' ? imp.errorMessage : extractionError || 'An error occurred.'}
             </Typography>
-
-            {imp?.errorCode && (
-              <View
-                style={[
-                  styles.errorCodeBadge,
-                  { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
-                ]}
-              >
-                <Typography variant="caption" color={theme.colors.textSecondary}>
-                  Code: {imp.errorCode}
-                </Typography>
-              </View>
-            )}
 
             <View style={styles.errorActions}>
               <TouchableOpacity

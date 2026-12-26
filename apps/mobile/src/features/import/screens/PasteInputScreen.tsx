@@ -189,7 +189,7 @@ export function PasteInputScreen({ route, navigation }: AddStackScreenProps<'Pas
                 editable={!isSubmitting}
               />
               <Typography variant="caption" color={theme.colors.textTertiary} style={styles.hint}>
-                We will fetch the page, strip clutter, and prepare the content for AI analysis.
+                We open the page and AI finds the deadline and requirements for you.
               </Typography>
             </View>
           ) : (
@@ -253,7 +253,7 @@ export function PasteInputScreen({ route, navigation }: AddStackScreenProps<'Pas
               <View style={styles.submitContent}>
                 <Sparkles size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
                 <Typography variant="heading3" color="#FFFFFF">
-                  {mode === 'URL' ? 'Acquire Page & Ingest' : 'Ingest Content'}
+                  Find the deadline
                 </Typography>
               </View>
             )}

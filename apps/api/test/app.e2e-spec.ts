@@ -1,6 +1,6 @@
 /**
  * Drives the real HTTP app against a real PostgreSQL database (DATABASE_URL,
- * with migrations applied). Only LinkedIn and OpenAI are faked, at `fetch`.
+ * with migrations applied). Only LinkedIn and the AI are faked, at `fetch`.
  */
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -14,7 +14,7 @@ const uploadDir = mkdtempSync(join(tmpdir(), 'applyalert-e2e-'));
 Object.assign(process.env, {
   TRUST_PROXY_HOPS: '1',
   UPLOAD_DIR: uploadDir,
-  OPENAI_API_KEY: 'test-key',
+  GEMINI_API_KEY: 'test-key',
   PUBLIC_API_URL: 'https://api.example.test',
   LINKEDIN_CLIENT_ID: 'client-id',
   LINKEDIN_CLIENT_SECRET: 'client-secret',
@@ -50,7 +50,7 @@ describe('API (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let linkedInProfile: Record<string, unknown>;
-  let openAiRequests: any[];
+  let aiRequests: any[];
   let sendMail: jest.SpyInstance;
   const userIds: string[] = [];
   let ipCounter = 0;
@@ -75,8 +75,8 @@ describe('API (e2e)', () => {
       const url = String(input instanceof Request ? input.url : input);
       if (url.includes('linkedin.com/oauth/v2/accessToken')) return json({ access_token: 'li-token' });
       if (url.includes('api.linkedin.com/v2/userinfo')) return json(linkedInProfile);
-      if (url.includes('api.openai.com')) {
-        openAiRequests.push(JSON.parse(String(init?.body)));
+      if (url === 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions') {
+        aiRequests.push(JSON.parse(String(init?.body)));
         const content = JSON.stringify({
           title: 'Rhodes', organization: null, opportunityType: 'SCHOLARSHIP', summary: null, location: null,
           funding: null, applicationUrl: null, alternativeDeadlines: [], eligibility: [], requiredDocuments: [],
@@ -102,7 +102,7 @@ describe('API (e2e)', () => {
   });
 
   beforeEach(() => {
-    openAiRequests = [];
+    aiRequests = [];
     sendMail.mockClear();
   });
 
@@ -345,8 +345,9 @@ describe('API (e2e)', () => {
       await api('post', `/imports/${importId}/extract`, other.token).expect(404);
       const started = await api('post', `/imports/${importId}/extract`, owner.token).expect(202);
       const extraction = await waitForExtraction(started.body.data.id, owner.token);
-      expect(extraction).toMatchObject({ status: 'READY_FOR_REVIEW', result: { title: 'Rhodes' } });
-      expect(JSON.stringify(openAiRequests[0].messages)).toContain(text);
+      expect(extraction).toMatchObject({ status: 'READY_FOR_REVIEW', result: { title: 'Rhodes' }, warnings: [], confidenceLevel: 'HIGH' });
+      expect(aiRequests[0]).toMatchObject({ model: 'gemini-3.8-flash', response_format: { type: 'json_schema' } });
+      expect(JSON.stringify(aiRequests[0].messages)).toContain(text);
 
       await api('get', `/extractions/${extraction.id}`, other.token).expect(404);
       const dto = {
@@ -390,7 +391,7 @@ describe('API (e2e)', () => {
         .expect(201);
       const started = await api('post', `/imports/${imp.body.data.id}/extract`, token).expect(202);
       expect((await waitForExtraction(started.body.data.id, token)).status).toBe('READY_FOR_REVIEW');
-      expect(JSON.stringify(openAiRequests[0].messages)).toContain(
+      expect(JSON.stringify(aiRequests[0].messages)).toContain(
         `data:image/png;base64,${image.toString('base64')}`,
       );
     });

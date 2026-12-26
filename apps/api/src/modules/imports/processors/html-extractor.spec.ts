@@ -78,4 +78,13 @@ describe('HtmlExtractor', () => {
     expect(result.links[0].href).toBe('https://portal.example.org/apply');
     expect(result.links[0].text).toBe('Apply Now');
   });
+
+  it('keeps text outside heading sections, where deadlines often are', () => {
+    const { fullText } = extractHtml(
+      '<main><p>Deadline: 1 May 2027</p><div><h1>Grant</h1></div><div><p>Send a CV</p></div></main>',
+    );
+    expect(fullText).toContain('Deadline: 1 May 2027');
+    expect(fullText).toContain('Grant');
+    expect(fullText).toContain('Send a CV');
+  });
 });

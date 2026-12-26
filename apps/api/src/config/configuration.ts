@@ -10,14 +10,19 @@ export const EnvSchema = z.object({
   MAIL_FROM: z.string().optional(),
   // AI imports each user may run per 24 hours
   AI_DAILY_LIMIT: z.coerce.number().int().positive().default(30),
+  // One of these turns on AI import; Gemini is used if both are set
+  GEMINI_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
+  AI_MODEL: z.string().optional(), // Replaces the provider's default model
   // LinkedIn sign-in is offered only when all three are set
   PUBLIC_API_URL: z.string().url().optional().or(z.literal('')),
   LINKEDIN_CLIENT_ID: z.string().optional(),
   LINKEDIN_CLIENT_SECRET: z.string().optional(),
 }).superRefine((env, ctx) => {
   const need = (key: string, why: string) => ctx.addIssue({ code: 'custom', path: [key], message: why });
-  if (env.NODE_ENV === 'production' && !env.OPENAI_API_KEY) need('OPENAI_API_KEY', 'Required in production');
+  if (env.NODE_ENV === 'production' && !env.GEMINI_API_KEY && !env.OPENAI_API_KEY) {
+    need('GEMINI_API_KEY', 'GEMINI_API_KEY or OPENAI_API_KEY is required in production');
+  }
   if (env.SMTP_URL && !env.MAIL_FROM) need('MAIL_FROM', 'Required when SMTP_URL is set');
 });
 

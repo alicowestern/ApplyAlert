@@ -22,7 +22,8 @@ services:
       DATABASE_URL: postgresql://applyalert:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/applyalert
       PUBLIC_API_URL: https://${API_DOMAIN}
       TRUST_PROXY_HOPS: 1
-      OPENAI_API_KEY: ${OPENAI_API_KEY:?Set OPENAI_API_KEY in .env}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       SMTP_URL: ${SMTP_URL:-}
       MAIL_FROM: ${MAIL_FROM:-}
       LINKEDIN_CLIENT_ID: ${LINKEDIN_CLIENT_ID:-}

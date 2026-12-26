@@ -20,7 +20,12 @@ export type AddStackParamList = {
   ManualAdd: undefined;
   PasteInput: { mode?: 'URL' | 'TEXT' } | undefined;
   ImportProcessing: { importId: string };
-  ReviewOpportunity: { initialData: any };
+  ReviewOpportunity: {
+    extractionId: string;
+    result: import('@applyalert/contracts').ExtractionResult;
+    warnings: readonly import('@applyalert/contracts').ExtractionWarningCode[];
+    confidenceLevel: import('@applyalert/contracts').ExtractionConfidenceLevel | null;
+  };
   SharePreview: { sharedContent: import('../../services/sharing/types').SharedContent };
 };
 

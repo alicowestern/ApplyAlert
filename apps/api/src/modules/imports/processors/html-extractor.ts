@@ -123,10 +123,13 @@ export function extractHtml(html: string, baseUrl?: string): HtmlExtractionResul
   });
 
   // Build full text from sections
-  const fullText = sections
+  const sectionText = sections
     .map(s => [s.heading, s.text].filter(Boolean).join('\n'))
     .join('\n\n')
     .trim();
+  // Sections miss text before the first heading and beside wrapped headings
+  const allText = extractCleanText($, contentRoot);
+  const fullText = sectionText.length < allText.length * 0.9 ? allText : sectionText;
 
   return {
     title,
@@ -141,10 +144,11 @@ export function extractHtml(html: string, baseUrl?: string): HtmlExtractionResul
 function extractCleanText($: cheerio.CheerioAPI, root: cheerio.Cheerio<any>): string {
   const lines: string[] = [];
 
-  root.find('p, li, td, th, dt, dd, blockquote, pre, div').each((_, el) => {
+  const blocks = 'h1, h2, h3, h4, h5, h6, p, li, td, th, dt, dd, blockquote, pre, div, section, article';
+  root.find(blocks).each((_, el) => {
     const text = $(el)
       .clone()
-      .children('p, li, td, th, dt, dd, blockquote, pre, div')
+      .children(blocks)
       .remove()
       .end()
       .text()

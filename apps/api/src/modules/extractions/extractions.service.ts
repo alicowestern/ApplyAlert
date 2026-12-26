@@ -20,8 +20,8 @@ import {
 import { ImportsService } from '../imports/imports.service';
 import { OpportunityMapper } from '../opportunities/opportunity-mapper';
 import { ExtractionProvider, EXTRACTION_PROVIDER } from './providers/extraction-provider.interface';
-import { EXTRACTION_PROMPT_VERSION, EXTRACTION_SCHEMA_VERSION } from './prompts/opportunity-extraction.v1';
-import { parseISO, isValid } from 'date-fns';
+import { EXTRACTION_PROMPT_VERSION, EXTRACTION_SCHEMA_VERSION } from './prompts/opportunity-extraction';
+import { verifyExtraction } from './verify-extraction';
 
 /** Longer than the AI provider's own timeouts, so only interrupted work is restarted. */
 const STALE_AFTER_MS = 3 * 60 * 1000;
@@ -47,6 +47,7 @@ export class ExtractionsService {
     });
 
     if (!extraction) {
+      this.assertConfigured();
       await this.assertWithinDailyLimit(userId);
       extraction = await this.prisma.extraction.create({
         data: {
@@ -84,6 +85,14 @@ export class ExtractionsService {
     return extraction;
   }
 
+  private assertConfigured(): void {
+    if (this.provider.isConfigured()) return;
+    throw new HttpException(
+      { code: 'AI_NOT_CONFIGURED', message: 'AI import is not set up yet. You can still add opportunities manually.' },
+      HttpStatus.SERVICE_UNAVAILABLE,
+    );
+  }
+
   private async assertWithinDailyLimit(userId: string): Promise<void> {
     const used = await this.prisma.extraction.count({
       where: { userId, createdAt: { gt: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
@@ -104,14 +113,17 @@ export class ExtractionsService {
         schemaVersion: EXTRACTION_SCHEMA_VERSION,
       });
 
-      // Deterministic validation
-      const { finalResult, warnings, confidenceLevel } = this.validateAndScoreResult(rawAiResult.result);
+      const { result, warnings, confidenceLevel } = verifyExtraction(rawAiResult.result, {
+        text: input.imageReference ? null : (input.text ?? ''),
+        pageUrl: input.finalUrl ?? input.sourceUrl,
+        today: new Date().toISOString().slice(0, 10),
+      });
 
       await this.prisma.extraction.update({
         where: { id: extractionId },
         data: {
           status: 'READY_FOR_REVIEW',
-          result: finalResult as any,
+          result: result as any,
           warnings,
           confidenceLevel,
           provider: rawAiResult.provider,
@@ -124,58 +136,19 @@ export class ExtractionsService {
     } catch (error) {
       // Provider errors can contain internal details, so the user gets a generic message
       this.logger.error(`Extraction ${extractionId} failed: ${error instanceof Error ? error.message : error}`);
+      const busy = (error as { status?: number })?.status === 429;
       await this.prisma.extraction.update({
         where: { id: extractionId },
         data: {
           status: 'FAILED',
-          errorCode: 'EXTRACTION_FAILED',
-          errorMessage: 'We could not analyze this content. Please try again or enter the details manually.',
+          errorCode: busy ? 'EXTRACTION_RATE_LIMITED' : 'EXTRACTION_FAILED',
+          errorMessage: busy
+            ? 'The AI is busy right now. Please try again in a minute, or enter the details manually.'
+            : 'We could not analyze this content. Please try again or enter the details manually.',
           processingCompletedAt: new Date(),
         },
       });
     }
-  }
-
-  private validateAndScoreResult(result: ExtractionResult) {
-    const warnings: string[] = [];
-    let confidenceScore = 1.0; // Base score
-    
-    // Check primary deadline
-    const pd = result.primaryDeadline;
-    if (pd) {
-      if (pd.date) {
-        // Validate date parsing
-        const parsedDate = parseISO(pd.date);
-        if (!isValid(parsedDate)) {
-          // LLM hallucinated a bad date string
-          warnings.push('DEADLINE_YEAR_UNCLEAR');
-          confidenceScore -= 0.3;
-        }
-      } else if (pd.kind === 'DATE_ONLY' || pd.kind === 'EXACT_INSTANT') {
-        warnings.push('DEADLINE_YEAR_UNCLEAR');
-        confidenceScore -= 0.5;
-      }
-      
-      if (!pd.evidence || pd.evidence.length < 5) {
-        warnings.push('DEADLINE_EVIDENCE_WEAK');
-        confidenceScore -= 0.2;
-      }
-    } else {
-      warnings.push('NO_DEADLINE_FOUND');
-      confidenceScore -= 0.4;
-    }
-
-    if (result.alternativeDeadlines && result.alternativeDeadlines.length > 0) {
-      warnings.push('MULTIPLE_DEADLINES');
-      confidenceScore -= 0.2;
-    }
-
-    let confidenceLevel = 'HIGH';
-    if (confidenceScore < 0.5) confidenceLevel = 'NEEDS_CONFIRMATION';
-    else if (confidenceScore < 0.7) confidenceLevel = 'LOW';
-    else if (confidenceScore < 0.9) confidenceLevel = 'MEDIUM';
-
-    return { finalResult: result, warnings, confidenceLevel };
   }
 
   async getExtraction(id: string, userId: string): Promise<ExtractionResponseDto> {

@@ -7,7 +7,7 @@ export interface ExtractionContext {
 }
 
 /**
- * Raw output from the AI provider before our deterministic validation.
+ * Raw output from the AI provider, before verifyExtraction checks it.
  */
 export interface RawAiResult {
   readonly result: ExtractionResult;
@@ -19,6 +19,9 @@ export interface RawAiResult {
  * Provider-independent interface for AI extraction.
  */
 export interface ExtractionProvider {
+  /** False when no API key is set. */
+  isConfigured(): boolean;
+
   /**
    * Processes the normalized source text and extracts the structured opportunity.
    */

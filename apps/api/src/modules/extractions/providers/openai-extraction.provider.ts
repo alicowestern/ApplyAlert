@@ -6,57 +6,65 @@ import OpenAI from 'openai';
 import { zodResponseFormat } from 'openai/helpers/zod';
 import { OBJECT_STORAGE, type ObjectStorage } from '../../../storage/object-storage.interface';
 import { ExtractionProvider, ExtractionContext, RawAiResult } from './extraction-provider.interface';
-import { OPPORTUNITY_EXTRACTION_PROMPT_V1 } from '../prompts/opportunity-extraction.v1';
+import { buildExtractionPrompt } from '../prompts/opportunity-extraction';
 
 /** Keeps very long pages from running up the AI bill; details appear well before this. */
 const MAX_SOURCE_CHARS = 60_000;
 
+const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/';
+const DEFAULT_MODELS = { gemini: 'gemini-3.8-flash', openai: 'gpt-6-luna' };
+
+/** Works with OpenAI, and with Gemini through its OpenAI-compatible API. */
 @Injectable()
 export class OpenAiExtractionProvider implements ExtractionProvider {
   private readonly logger = new Logger(OpenAiExtractionProvider.name);
-  private readonly openai: OpenAI;
-  private readonly modelName: string;
+  private readonly client: OpenAI | null;
+  private readonly provider: 'gemini' | 'openai';
+  private readonly model: string;
 
   constructor(
-    private readonly configService: ConfigService,
+    config: ConfigService,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
   ) {
-    const apiKey = this.configService.get<string>('OPENAI_API_KEY');
-    this.modelName = this.configService.get<string>('OPENAI_EXTRACTION_MODEL') || 'gpt-4o-2024-08-06';
-    
-    // Fallback for tests or local dev if key isn't provided right away
-    this.openai = new OpenAI({ 
-      apiKey: apiKey || 'dummy-key',
-      timeout: 60_000,
-      maxRetries: 1,
-    });
+    const geminiKey = config.get<string>('GEMINI_API_KEY');
+    const apiKey = geminiKey || config.get<string>('OPENAI_API_KEY');
+    this.provider = geminiKey ? 'gemini' : 'openai';
+    this.model = config.get<string>('AI_MODEL') || DEFAULT_MODELS[this.provider];
+    this.client = apiKey
+      ? new OpenAI({ apiKey, baseURL: geminiKey ? GEMINI_BASE_URL : undefined, timeout: 60_000, maxRetries: 1 })
+      : null;
+    this.logger.log(this.client ? `AI import uses ${this.provider} (${this.model})` : 'AI import is off: no API key is set');
+  }
+
+  isConfigured(): boolean {
+    return this.client !== null;
   }
 
   async extract(input: ExtractionInput, context: ExtractionContext): Promise<RawAiResult> {
-    this.logger.debug(`Starting OpenAI extraction for import: ${input.importId}, context: ${context.extractionId}`);
+    if (!this.client) throw new Error('No AI API key is set');
+    this.logger.debug(`Starting AI extraction for import: ${input.importId}, context: ${context.extractionId}`);
 
     const userContent = await this.buildUserContent(input);
 
-    const completion = await this.openai.chat.completions.parse({
-      model: this.modelName,
+    const completion = await this.client.chat.completions.parse({
+      model: this.model,
       messages: [
-        { role: 'system', content: OPPORTUNITY_EXTRACTION_PROMPT_V1 },
+        { role: 'system', content: buildExtractionPrompt(new Date().toISOString().slice(0, 10)) },
         { role: 'user', content: userContent },
       ],
       response_format: zodResponseFormat(ExtractionResultSchema, 'extraction_result'),
-      temperature: 0.1, // Low temperature for factual extraction
     });
 
     const parsedResult = completion.choices[0]?.message?.parsed;
 
     if (!parsedResult) {
-      throw new Error('OpenAI returned an empty or invalid structured output.');
+      throw new Error('The AI returned an empty or invalid structured output.');
     }
 
     return {
       result: parsedResult as ExtractionResult,
-      provider: 'openai',
-      model: this.modelName,
+      provider: this.provider,
+      model: this.model,
     };
   }
 

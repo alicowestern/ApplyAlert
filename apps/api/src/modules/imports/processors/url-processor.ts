@@ -35,6 +35,18 @@ const ALLOWED_CONTENT_TYPES = [
   'text/plain',
 ];
 
+/** The stored text is all the AI sees, so it also needs the title and the links to apply. */
+function describePage({ title, metaDescription, fullText, links }: HtmlExtractionResult): string {
+  const parts = [title, metaDescription, fullText].filter((part) => part?.trim());
+  if (links.length > 0) {
+    const applyFirst = [...links].sort((a, b) => Number(/appl/i.test(b.text)) - Number(/appl/i.test(a.text)));
+    const list = applyFirst.slice(0, 40).map((link) => `${link.text.replace(/\s+/g, ' ').slice(0, 100)}: ${link.href}`);
+    // Kept before the page text, which is cut off when it is very long
+    parts.splice(-1, 0, `Links on this page:\n${list.join('\n')}`);
+  }
+  return parts.join('\n\n');
+}
+
 @Injectable()
 export class UrlProcessor {
   private readonly logger = new Logger(UrlProcessor.name);
@@ -185,7 +197,7 @@ export class UrlProcessor {
 
     return {
       finalUrl: currentUrl,
-      normalizedText: extraction.fullText,
+      normalizedText: describePage(extraction),
       contentHash,
       title: extraction.title,
       metaDescription: extraction.metaDescription,

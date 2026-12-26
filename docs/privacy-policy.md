@@ -17,7 +17,7 @@ We don't show ads, sell your data, or use analytics trackers.
 ## How it is used
 
 - To save your opportunities and sync them between your devices.
-- **AI extraction:** content you import is sent to OpenAI to find details such as the deadline. Avoid importing documents with sensitive personal information.
+- **AI extraction:** content you import is sent to [Google (Gemini) or OpenAI: keep the one you use] to find details such as the deadline. Avoid importing documents with sensitive personal information.
 - To email you a password reset code when you ask for one, through [email provider].
 
 Reminders are scheduled on your phone.
