@@ -1,5 +1,9 @@
+import { existsSync } from 'node:fs';
 import { PrismaClient } from '@prisma/client';
 import { hashPassword } from '../src/modules/auth/password';
+
+// ts-node does not read .env the way the Prisma CLI does. Variables already set win.
+if (existsSync('.env')) process.loadEnvFile('.env');
 
 const prisma = new PrismaClient();
 
