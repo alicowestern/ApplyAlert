@@ -12,10 +12,38 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  email        String? @unique // Always stored lowercase
+  passwordHash String? // Null for LinkedIn-only accounts
+  displayName  String?
+  linkedInId   String? @unique
+
+  sessions      Session[]
   opportunities Opportunity[]
   imports       Import[]
   extractions   Extraction[]
   reminders     Reminder[]
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  tokenHash String   @unique // SHA-256; the raw token exists only on the device
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+/// Short-lived state for one in-progress LinkedIn sign-in.
+model LinkedInLogin {
+  id        String   @id @default(uuid())
+  stateHash String   @unique
+  challenge String
+  codeHash  String?  @unique
+  userId    String?
+  expiresAt DateTime
 }
 
 model Opportunity {

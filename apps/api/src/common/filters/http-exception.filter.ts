@@ -41,7 +41,6 @@ export class AllExceptionsFilter implements ExceptionFilter {
       }
     } else if (exception instanceof Error) {
       this.logger.error(`Unhandled Exception: ${exception.message}`, exception.stack);
-      message = exception.message;
     } else {
       this.logger.error(`Unknown exception thrown: ${JSON.stringify(exception)}`);
     }

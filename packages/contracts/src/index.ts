@@ -87,3 +87,12 @@ export type {
   ConfirmExtractionResponseDto,
 } from './api/extractions';
 
+
+// Auth API contracts
+export type {
+  AuthUser,
+  AuthSession,
+  AuthProviders,
+  EmailCredentialsDto,
+  LinkedInExchangeDto,
+} from './api/auth';

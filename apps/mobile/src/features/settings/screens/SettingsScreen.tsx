@@ -1,19 +1,59 @@
 import React from 'react';
-import { StyleSheet, View, ScrollView, TouchableOpacity } from 'react-native';
+import { Alert, StyleSheet, View, ScrollView, TouchableOpacity } from 'react-native';
 import { ScreenContainer } from '../../../components/ScreenContainer';
 import { Typography } from '../../../components/Typography';
+import { signOut, useAuthStore } from '../../../data/auth/authStore';
+import { syncQueue } from '../../../data/sync/SyncQueue';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { SettingsStackScreenProps } from '../../../app/navigation/types';
-import { ChevronRight, Archive, Bell, Palette, Info } from 'lucide-react-native';
+import { ChevronRight, Archive, Bell, LogOut, Palette, Info } from 'lucide-react-native';
 
 export function SettingsScreen({ navigation }: SettingsStackScreenProps<'SettingsMain'>) {
   const theme = useAppTheme();
+  const user = useAuthStore((s) => s.user);
+
+  const handleSignOut = () => {
+    const unsynced = syncQueue.pendingCount();
+    Alert.alert(
+      'Sign out?',
+      unsynced > 0
+        ? `${unsynced} change(s) have not been uploaded yet and will be lost.`
+        : 'Your opportunities are saved to your account.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Sign out', style: 'destructive', onPress: () => { signOut(); } },
+      ],
+    );
+  };
 
   return (
     <ScreenContainer>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
           <Typography variant="heading1">Settings</Typography>
+        </View>
+
+        <View style={styles.section}>
+          <Typography variant="heading3" color={theme.colors.textSecondary} style={styles.sectionTitle}>
+            Account
+          </Typography>
+          <TouchableOpacity
+            testID="sign-out-button"
+            accessibilityRole="button"
+            accessibilityLabel="Sign out"
+            style={[styles.row, { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.border }]}
+            onPress={handleSignOut}
+          >
+            <View style={styles.rowLeft}>
+              <LogOut size={20} color={theme.colors.textSecondary} />
+              <View>
+                <Typography variant="body" style={styles.rowText}>Sign out</Typography>
+                <Typography variant="caption" color={theme.colors.textTertiary}>
+                  {user?.email ?? user?.displayName ?? 'Signed in with LinkedIn'}
+                </Typography>
+              </View>
+            </View>
+          </TouchableOpacity>
         </View>
 
         <View style={styles.section}>

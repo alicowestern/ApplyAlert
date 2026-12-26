@@ -1,17 +1,23 @@
 import { PrismaClient } from '@prisma/client';
+import { hashPassword } from '../src/modules/auth/password';
 
 const prisma = new PrismaClient();
 
 async function main() {
+  // This account has a publicly known password
+  if (process.env.NODE_ENV === 'production') throw new Error('Refusing to seed a production database');
+
   console.log('Seeding database...');
 
-  // Create dev user
+  // Create dev user: dev@applyalert.local / password123
+  const credentials = {
+    email: 'dev@applyalert.local',
+    passwordHash: await hashPassword('password123'),
+  };
   const user = await prisma.user.upsert({
     where: { id: 'dev-user-id' },
-    update: {},
-    create: {
-      id: 'dev-user-id',
-    },
+    update: credentials,
+    create: { id: 'dev-user-id', ...credentials },
   });
 
   console.log(`Created/found user: ${user.id}`);

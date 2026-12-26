@@ -3,6 +3,7 @@
  */
 
 import { z } from 'zod';
+import { DeadlineSchema } from './deadline';
 
 export const ExtractionStatusSchema = z.enum([
   'PENDING',
@@ -99,23 +100,5 @@ export const ConfirmExtractionDtoSchema = z.object({
   location: z.string().max(200).nullable(),
   funding: FundingInfoSchema.nullable(),
   applicationUrl: z.string().url().max(1000).nullable(),
-  deadline: z.object({
-    kind: z.enum([
-      'EXACT_INSTANT',
-      'DATE_ONLY',
-      'ROLLING',
-      'NONE_STATED',
-      'AMBIGUOUS',
-      'CLOSED',
-    ]),
-    originalText: z.string().nullable(),
-    localDate: z.string().nullable(),
-    localTime: z.string().nullable(),
-    timezone: z.string().nullable(),
-    utcInstant: z.string().nullable(),
-    confidence: z.number().min(0).max(1),
-    userConfirmed: z.boolean(),
-    evidence: z.string().nullable(),
-    alternativeCandidates: z.array(z.string()),
-  }),
+  deadline: DeadlineSchema,
 });

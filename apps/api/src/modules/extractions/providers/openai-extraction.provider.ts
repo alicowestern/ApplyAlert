@@ -1,9 +1,10 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { ExtractionInput, ExtractionResult } from '@applyalert/contracts';
 import { ExtractionResultSchema } from '@applyalert/validation';
 import OpenAI from 'openai';
 import { zodResponseFormat } from 'openai/helpers/zod';
+import { OBJECT_STORAGE, type ObjectStorage } from '../../../storage/object-storage.interface';
 import { ExtractionProvider, ExtractionContext, RawAiResult } from './extraction-provider.interface';
 import { OPPORTUNITY_EXTRACTION_PROMPT_V1 } from '../prompts/opportunity-extraction.v1';
 
@@ -13,7 +14,10 @@ export class OpenAiExtractionProvider implements ExtractionProvider {
   private readonly openai: OpenAI;
   private readonly modelName: string;
 
-  constructor(private readonly configService: ConfigService) {
+  constructor(
+    private readonly configService: ConfigService,
+    @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
+  ) {
     const apiKey = this.configService.get<string>('OPENAI_API_KEY');
     this.modelName = this.configService.get<string>('OPENAI_EXTRACTION_MODEL') || 'gpt-4o-2024-08-06';
     
@@ -26,10 +30,9 @@ export class OpenAiExtractionProvider implements ExtractionProvider {
   async extract(input: ExtractionInput, context: ExtractionContext): Promise<RawAiResult> {
     this.logger.debug(`Starting OpenAI extraction for import: ${input.importId}, context: ${context.extractionId}`);
 
-    const userContent = this.buildUserPrompt(input);
+    const userContent = await this.buildUserContent(input);
 
-    // @ts-expect-error - OpenAI beta types might be missing in this exact version
-    const completion = await this.openai.beta.chat.completions.parse({
+    const completion = await this.openai.chat.completions.parse({
       model: this.modelName,
       messages: [
         { role: 'system', content: OPPORTUNITY_EXTRACTION_PROMPT_V1 },
@@ -50,6 +53,24 @@ export class OpenAiExtractionProvider implements ExtractionProvider {
       provider: 'openai',
       model: this.modelName,
     };
+  }
+
+  private async buildUserContent(input: ExtractionInput): Promise<OpenAI.Chat.ChatCompletionContentPart[]> {
+    if (input.imageReference && input.imageMetadata) {
+      const image = await this.storage.getObject(input.imageReference);
+      if (!image) throw new Error(`Stored image is missing for import ${input.importId}`);
+      return [
+        { type: 'text', text: 'Please extract information from the following image of an opportunity.' },
+        {
+          type: 'image_url',
+          image_url: { url: `data:${input.imageMetadata.mimeType};base64,${image.toString('base64')}` },
+        },
+      ];
+    }
+    if (!input.text?.trim()) {
+      throw new Error(`No readable text in import ${input.importId} (possibly a scanned PDF)`);
+    }
+    return [{ type: 'text', text: this.buildUserPrompt(input) }];
   }
 
   private buildUserPrompt(input: ExtractionInput): string {

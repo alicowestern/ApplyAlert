@@ -23,7 +23,7 @@ export function useSyncManager() {
       return;
     }
     
-    if (syncService.isSyncing() || isSyncing) {
+    if (syncService.isSyncing()) {
       return;
     }
 
@@ -52,7 +52,7 @@ export function useSyncManager() {
     } finally {
       setIsSyncing(false);
     }
-  }, [netInfo.isConnected, isSyncing]);
+  }, [netInfo.isConnected]);
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextAppState: AppStateStatus) => {
@@ -73,13 +73,13 @@ export function useSyncManager() {
 
   // Optional: trigger on network reconnection
   useEffect(() => {
-    if (netInfo.isConnected && !isSyncing) {
+    if (netInfo.isConnected) {
       // Small delay to ensure connection is actually usable
       const timer = setTimeout(() => triggerSync(), 2000);
       return () => clearTimeout(timer);
     }
     return undefined;
-  }, [netInfo.isConnected, isSyncing, triggerSync]);
+  }, [netInfo.isConnected, triggerSync]);
 
   return {
     isSyncing,

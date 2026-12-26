@@ -31,10 +31,10 @@ pnpm install
 
 ### 2. Configure Environment
 
-Copy `.env.example` to `.env` in the root:
+Copy `.env.example` to `apps/api/.env`:
 
 ```bash
-cp .env.example .env
+cp .env.example apps/api/.env
 ```
 
 Ensure `DATABASE_URL` points to your PostgreSQL instance:
@@ -58,6 +58,8 @@ pnpm db:generate
 pnpm db:migrate
 pnpm db:seed
 ```
+
+The seed creates a development account: `dev@applyalert.local` / `password123`.
 
 ### 4. Start the Backend API
 

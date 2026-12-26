@@ -9,6 +9,7 @@ import type {
   ExtractionConfidenceLevel
 } from '../domain/extraction-types';
 import type { Opportunity } from '../domain/opportunity';
+import type { Deadline } from '../domain/deadline';
 
 /**
  * Response DTO for an extraction (safe for client consumption).
@@ -46,18 +47,7 @@ export interface ConfirmExtractionDto {
     readonly details: string | null;
   } | null;
   readonly applicationUrl: string | null;
-  readonly deadline: {
-    readonly kind: string;
-    readonly originalText: string | null;
-    readonly localDate: string | null;
-    readonly localTime: string | null;
-    readonly timezone: string | null;
-    readonly utcInstant: string | null;
-    readonly confidence: number;
-    readonly userConfirmed: boolean;
-    readonly evidence: string | null;
-    readonly alternativeCandidates: readonly string[];
-  };
+  readonly deadline: Deadline;
 }
 
 /**

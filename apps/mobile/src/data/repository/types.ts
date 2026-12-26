@@ -23,4 +23,7 @@ export interface OpportunityRepository {
   
   /** Delete an opportunity permanently */
   delete(id: string): Promise<Result<void>>;
+
+  /** Delete everything, e.g. when the user signs out */
+  clear(): Promise<Result<void>>;
 }

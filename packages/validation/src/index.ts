@@ -45,3 +45,11 @@ export {
   ConfirmExtractionDtoSchema,
 } from './schemas/extractions';
 
+
+export {
+  PASSWORD_MIN_LENGTH,
+  RegisterSchema,
+  LoginSchema,
+  LinkedInExchangeSchema,
+  LinkedInChallengeSchema,
+} from './schemas/auth';

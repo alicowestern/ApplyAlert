@@ -1,5 +1,6 @@
 import { Module, NestModule, MiddlewareConsumer } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
+import { AuthModule } from './modules/auth/auth.module';
 import { HealthModule } from './modules/health/health.module';
 import { OpportunitiesModule } from './modules/opportunities/opportunities.module';
 import { ImportsModule } from './modules/imports/imports.module';
@@ -8,7 +9,6 @@ import { RemindersModule } from './modules/reminders/reminders.module';
 import { StorageModule } from './storage/storage.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
-import { DevUserMiddleware } from './common/middleware/dev-user.middleware';
 import { configuration } from './config/configuration';
 
 @Module({
@@ -20,6 +20,7 @@ import { configuration } from './config/configuration';
     }),
     PrismaModule,
     StorageModule,
+    AuthModule,
     HealthModule,
     OpportunitiesModule,
     ImportsModule,
@@ -32,7 +33,7 @@ import { configuration } from './config/configuration';
 export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
-      .apply(RequestIdMiddleware, DevUserMiddleware)
+      .apply(RequestIdMiddleware)
       .forRoutes('*');
   }
 }

@@ -116,4 +116,9 @@ export class MmkvOpportunityRepository implements OpportunityRepository {
     
     return this.writeDocument(doc);
   }
+
+  async clear(): Promise<Result<void>> {
+    // Not via readDocument: this must also work when the stored data is corrupt
+    return this.writeDocument({ version: CURRENT_SCHEMA_VERSION, opportunities: [] });
+  }
 }

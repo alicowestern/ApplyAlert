@@ -61,6 +61,8 @@ jobs:
 
       - name: Run Typecheck
         run: |
+          pnpm --filter @applyalert/contracts build
+          pnpm --filter @applyalert/validation build
           pnpm --filter @applyalert/contracts typecheck
           pnpm --filter @applyalert/validation typecheck
           pnpm --filter @applyalert/api typecheck
@@ -71,7 +73,10 @@ jobs:
           DATABASE_URL: postgresql://applyalert:applyalert@localhost:5432/applyalert_test?schema=public
         run: |
           pnpm --filter @applyalert/api test
+          pnpm --filter @applyalert/api prisma:deploy
+          pnpm --filter @applyalert/api test:e2e
+          pnpm --filter @applyalert/api build
 
       - name: Run Mobile Unit Tests
         run: |
-          pnpm --filter @applyalert/mobile test ApiClient.test.ts
+          pnpm --filter @applyalert/mobile test

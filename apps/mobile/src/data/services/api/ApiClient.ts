@@ -12,6 +12,13 @@ import {
   CreateTextImportDto,
   CreateUrlImportDto,
   ListImportsQuery,
+  AuthProviders,
+  AuthSession,
+  ConfirmExtractionDto,
+  ConfirmExtractionResponseDto,
+  EmailCredentialsDto,
+  ExtractionResponseDto,
+  LinkedInExchangeDto,
 } from '@applyalert/contracts';
 
 declare const process: {
@@ -20,7 +27,7 @@ declare const process: {
 
 export interface ApiClientConfig {
   baseUrl?: string;
-  devUserId?: string;
+  token?: string;
   fetchFn?: typeof fetch;
 }
 
@@ -61,13 +68,19 @@ export function getDefaultBaseUrl(): string {
 
 export class ApiClient {
   private readonly baseUrl: string;
-  private readonly devUserId: string;
+  private token: string | null;
+  /** Called when the server rejects the current session. */
+  onUnauthorized: (() => void) | null = null;
   private readonly fetch: typeof fetch;
 
   constructor(config: ApiClientConfig = {}) {
     this.baseUrl = (config.baseUrl || getDefaultBaseUrl()).replace(/\/+$/, '');
-    this.devUserId = config.devUserId || 'dev-user-id';
+    this.token = config.token ?? null;
     this.fetch = config.fetchFn || fetch.bind(globalThis);
+  }
+
+  setToken(token: string | null): void {
+    this.token = token;
   }
 
   private async request<T>(
@@ -84,8 +97,9 @@ export class ApiClient {
     if (!headers.has('Accept')) {
       headers.set('Accept', 'application/json');
     }
-    if (this.devUserId) {
-      headers.set('x-dev-user-id', this.devUserId);
+    const token = this.token;
+    if (token) {
+      headers.set('Authorization', `Bearer ${token}`);
     }
 
     const response = await this.fetch(url, {
@@ -110,6 +124,10 @@ export class ApiClient {
 
     if (!response.ok || !json.success) {
       const err = json?.error as ApiError | undefined;
+      // Compare tokens: a slow request from an old session must not end a new one
+      if (err?.code === 'UNAUTHORIZED' && token && token === this.token) {
+        this.onUnauthorized?.();
+      }
       throw new ApiClientError(
         err?.code || 'API_ERROR',
         err?.message || `Request failed with HTTP status ${response.status}`,
@@ -120,6 +138,32 @@ export class ApiClient {
     }
 
     return json.data;
+  }
+
+  // ─── Auth ──────────────────────────────────────────────────────
+
+  async register(dto: EmailCredentialsDto): Promise<AuthSession> {
+    return this.request<AuthSession>('/auth/register', { method: 'POST', body: JSON.stringify(dto) });
+  }
+
+  async login(dto: EmailCredentialsDto): Promise<AuthSession> {
+    return this.request<AuthSession>('/auth/login', { method: 'POST', body: JSON.stringify(dto) });
+  }
+
+  async logout(): Promise<void> {
+    return this.request<void>('/auth/logout', { method: 'POST' });
+  }
+
+  async getAuthProviders(): Promise<AuthProviders> {
+    return this.request<AuthProviders>('/auth/providers');
+  }
+
+  linkedInStartUrl(challenge: string): string {
+    return `${this.baseUrl}/auth/linkedin/start?challenge=${challenge}`;
+  }
+
+  async exchangeLinkedInCode(dto: LinkedInExchangeDto): Promise<AuthSession> {
+    return this.request<AuthSession>('/auth/linkedin/exchange', { method: 'POST', body: JSON.stringify(dto) });
   }
 
   // ─── Opportunities ─────────────────────────────────────────────
@@ -237,21 +281,20 @@ export class ApiClient {
 
   // ─── Extractions ───────────────────────────────────────────────
 
-  async triggerExtraction(importId: string, input: any): Promise<{ success: boolean; data: { id: string; status: string } }> {
-    return this.request<any>(`/imports/${encodeURIComponent(importId)}/extract`, {
+  async triggerExtraction(importId: string): Promise<{ id: string; status: string }> {
+    return this.request<{ id: string; status: string }>(`/imports/${encodeURIComponent(importId)}/extract`, {
       method: 'POST',
-      body: JSON.stringify(input),
     });
   }
 
-  async getExtraction(id: string): Promise<any> {
-    return this.request<any>(`/extractions/${encodeURIComponent(id)}`, {
+  async getExtraction(id: string): Promise<ExtractionResponseDto> {
+    return this.request<ExtractionResponseDto>(`/extractions/${encodeURIComponent(id)}`, {
       method: 'GET',
     });
   }
 
-  async confirmExtraction(id: string, dto: any): Promise<any> {
-    return this.request<any>(`/extractions/${encodeURIComponent(id)}/confirm`, {
+  async confirmExtraction(id: string, dto: ConfirmExtractionDto): Promise<ConfirmExtractionResponseDto> {
+    return this.request<ConfirmExtractionResponseDto>(`/extractions/${encodeURIComponent(id)}/confirm`, {
       method: 'POST',
       body: JSON.stringify(dto),
     });

@@ -26,8 +26,8 @@ class MainActivity : ReactActivity() {
       if (intent != null) {
           setIntent(intent) // Update current intent
           // Try to get ShareModule and notify it
-          val reactInstanceManager = reactNativeHost.reactInstanceManager
-          val currentContext = reactInstanceManager.currentReactContext
+          // reactNativeHost throws under the New Architecture
+          val currentContext = reactHost?.currentReactContext
           if (currentContext != null) {
               val shareModule = currentContext.getNativeModule(ShareModule::class.java)
               shareModule?.handleIntent(intent)

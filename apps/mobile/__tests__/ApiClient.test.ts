@@ -9,7 +9,7 @@ describe('ApiClient', () => {
     mockFetch = jest.fn();
     client = new ApiClient({
       baseUrl: 'http://api.applyalert.local/api/v1',
-      devUserId: 'test-user-123',
+      token: 'test-token',
       fetchFn: mockFetch,
     });
   });
@@ -75,7 +75,7 @@ describe('ApiClient', () => {
 
     const headers = init.headers as Headers;
     expect(headers.get('Content-Type')).toBe('application/json');
-    expect(headers.get('x-dev-user-id')).toBe('test-user-123');
+    expect(headers.get('Authorization')).toBe('Bearer test-token');
 
     const sentBody = JSON.parse(init.body as string);
     expect(sentBody.title).toBe('Full Stack Fellowship');

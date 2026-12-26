@@ -8,7 +8,6 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryProvider } from './QueryProvider';
-import { SyncProvider } from './SyncProvider';
 
 interface AppProvidersProps {
   children: React.ReactNode;
@@ -18,11 +17,7 @@ export function AppProviders({ children }: AppProvidersProps) {
   return (
     <SafeAreaProvider>
       <QueryProvider>
-        <SyncProvider>
-          <NavigationContainer>
-            {children}
-          </NavigationContainer>
-        </SyncProvider>
+        <NavigationContainer>{children}</NavigationContainer>
       </QueryProvider>
     </SafeAreaProvider>
   );

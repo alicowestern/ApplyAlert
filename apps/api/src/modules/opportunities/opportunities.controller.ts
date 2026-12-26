@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { OpportunitiesService } from './opportunities.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
-import { AuthenticatedUser } from '../../common/middleware/dev-user.middleware';
+import { AuthenticatedUser } from '../auth/auth.guard';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import {
   CreateOpportunityDtoSchema,

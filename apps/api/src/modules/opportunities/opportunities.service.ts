@@ -1,4 +1,4 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import { Injectable, NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RemindersService } from '../reminders/reminders.service';
 import { OpportunityMapper } from './opportunity-mapper';
@@ -21,18 +21,23 @@ export class OpportunitiesService {
   ) {}
 
   async create(userId: string, dto: CreateOpportunityDto): Promise<Opportunity> {
-    // Ensure user exists (dev user or registered)
-    await this.prisma.user.upsert({
-      where: { id: userId },
-      create: { id: userId },
-      update: {},
-    });
+    // The phone picks the ID and retries when a response is lost, so repeating
+    // a create must return the existing record.
+    if (dto.id) {
+      const existing = await this.prisma.opportunity.findUnique({
+        where: { id: dto.id },
+        include: { source: true, deadline: true },
+      });
+      if (existing?.userId === userId) return OpportunityMapper.toDomain(existing);
+      if (existing) throw new ConflictException('Opportunity ID is already in use');
+    }
 
     const deadlineData = dto.deadline;
     const sourceData = dto.source;
 
     const record = await this.prisma.opportunity.create({
       data: {
+        id: dto.id,
         userId,
         title: dto.title,
         organization: dto.organization ?? null,

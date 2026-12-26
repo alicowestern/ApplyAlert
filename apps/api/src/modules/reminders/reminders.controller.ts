@@ -1,15 +1,15 @@
-import { Controller, Get, Param, Request } from '@nestjs/common';
+import { Controller, Get, Param } from '@nestjs/common';
+import { CurrentUser } from '../../common/decorators/current-user.decorator';
+import { AuthenticatedUser } from '../auth/auth.guard';
 import { RemindersService } from './reminders.service';
 
-// Basic Auth/Request mock for now
 @Controller('opportunities/:opportunityId/reminders')
 export class RemindersController {
   constructor(private readonly remindersService: RemindersService) {}
 
   @Get()
-  async getReminders(@Request() req: any, @Param('opportunityId') opportunityId: string) {
-    const userId = req.user?.id || 'dev-user-1'; // dev fallback
-    return this.remindersService.getReminders(userId, opportunityId);
+  async getReminders(@CurrentUser() user: AuthenticatedUser, @Param('opportunityId') opportunityId: string) {
+    return this.remindersService.getReminders(user.id, opportunityId);
   }
 }
 
@@ -18,8 +18,7 @@ export class GlobalRemindersController {
   constructor(private readonly remindersService: RemindersService) {}
 
   @Get()
-  async getAllReminders(@Request() req: any) {
-    const userId = req.user?.id || 'dev-user-1'; // dev fallback
-    return this.remindersService.getReminders(userId);
+  async getAllReminders(@CurrentUser() user: AuthenticatedUser) {
+    return this.remindersService.getReminders(user.id);
   }
 }

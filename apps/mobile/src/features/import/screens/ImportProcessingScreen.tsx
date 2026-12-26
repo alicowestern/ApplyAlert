@@ -33,28 +33,29 @@ export function ImportProcessingScreen({
 
   const [extractionId, setExtractionId] = useState<string | undefined>();
   const triggerExtraction = useTriggerExtraction();
-  const { data: ext } = useExtraction(extractionId, { refetchInterval: 2000 });
+  const { data: ext } = useExtraction(extractionId);
+  const extractionError = triggerExtraction.error?.message ?? (ext?.status === 'FAILED' ? ext.errorMessage : null);
 
   const isIngesting = isLoading || imp?.status === 'PENDING' || imp?.status === 'PROCESSING';
-  const isExtracting = ext?.status === 'PENDING' || ext?.status === 'PROCESSING' || (imp?.status === 'READY_FOR_EXTRACTION' && !ext);
+  const isExtracting = ext?.status === 'PENDING' || ext?.status === 'PROCESSING' || (imp?.status === 'READY_FOR_EXTRACTION' && !ext && !triggerExtraction.isError);
   
   useEffect(() => {
-    if (imp?.status === 'READY_FOR_EXTRACTION' && !extractionId && !triggerExtraction.isPending) {
+    if (imp?.status === 'READY_FOR_EXTRACTION' && triggerExtraction.isIdle) {
       // Trigger extraction
-      triggerExtraction.mutate({ importId: imp.id, input: {} }, {
+      triggerExtraction.mutate(imp.id, {
         onSuccess: (data) => {
-          setExtractionId(data.data.id);
+          setExtractionId(data.id);
         },
         onError: (err) => {
           console.error('Extraction trigger failed', err);
         }
       });
     }
-  }, [imp?.status, imp?.id, extractionId, triggerExtraction]);
+  }, [imp?.status, imp?.id, triggerExtraction]);
 
   const handleProceedToReview = () => {
-    if (!ext?.data?.result) return;
-    const result = ext.data.result;
+    if (!ext?.result) return;
+    const result = ext.result;
     const primary = result.primaryDeadline;
     
     navigation.replace('ReviewOpportunity', {
@@ -64,7 +65,7 @@ export function ImportProcessingScreen({
         url: result.applicationUrl || '',
         date: primary?.date || '',
         importId: imp?.id,
-        extractionId: ext.data.id,
+        extractionId: ext.id,
         opportunityType: result.opportunityType || 'OTHER',
         summary: result.summary || '',
         location: result.location || '',
@@ -134,7 +135,7 @@ export function ImportProcessingScreen({
           </View>
         )}
 
-        {ext?.data?.status === 'READY_FOR_REVIEW' && imp && (
+        {ext?.status === 'READY_FOR_REVIEW' && imp && (
           <View
             style={[
               styles.card,
@@ -222,7 +223,7 @@ export function ImportProcessingScreen({
           </View>
         )}
 
-        {(imp?.status === 'FAILED' || ext?.data?.status === 'FAILED') && imp && (
+        {(imp?.status === 'FAILED' || extractionError) && imp && (
           <View
             style={[
               styles.card,
@@ -240,7 +241,7 @@ export function ImportProcessingScreen({
               color={theme.colors.textSecondary}
               style={styles.statusSubtitle}
             >
-              {imp?.status === 'FAILED' ? imp.errorMessage : ext?.data?.errorMessage || 'An error occurred.'}
+              {imp?.status === 'FAILED' ? imp.errorMessage : extractionError || 'An error occurred.'}
             </Typography>
 
             {imp?.errorCode && (

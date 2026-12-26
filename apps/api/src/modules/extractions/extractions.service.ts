@@ -1,6 +1,15 @@
 import { Injectable, Logger, Inject, NotFoundException, BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
-import { ExtractionInput, ExtractionResult, ConfirmExtractionDto } from '@applyalert/contracts';
+import type { Extraction } from '@prisma/client';
+import {
+  ExtractionInput,
+  ExtractionResult,
+  ExtractionResponseDto,
+  ConfirmExtractionDto,
+  Opportunity,
+} from '@applyalert/contracts';
+import { ImportsService } from '../imports/imports.service';
+import { OpportunityMapper } from '../opportunities/opportunity-mapper';
 import { ExtractionProvider, EXTRACTION_PROVIDER } from './providers/extraction-provider.interface';
 import { EXTRACTION_PROMPT_VERSION, EXTRACTION_SCHEMA_VERSION } from './prompts/opportunity-extraction.v1';
 import { parseISO, isValid } from 'date-fns';
@@ -11,10 +20,14 @@ export class ExtractionsService {
 
   constructor(
     private readonly prisma: PrismaService,
+    private readonly importsService: ImportsService,
     @Inject(EXTRACTION_PROVIDER) private readonly provider: ExtractionProvider,
   ) {}
 
-  async triggerExtraction(importId: string, userId: string, input: ExtractionInput): Promise<any> {
+  async triggerExtraction(importId: string, userId: string): Promise<Extraction> {
+    // Loads the stored source; also rejects imports owned by another user
+    const input = await this.importsService.getExtractionInput(userId, importId);
+
     // 1. Check if extraction already exists
     let extraction = await this.prisma.extraction.findUnique({
       where: { importId },
@@ -79,12 +92,14 @@ export class ExtractionsService {
         },
       });
     } catch (error) {
+      // Provider errors can contain internal details, so the user gets a generic message
+      this.logger.error(`Extraction ${extractionId} failed: ${error instanceof Error ? error.message : error}`);
       await this.prisma.extraction.update({
         where: { id: extractionId },
         data: {
           status: 'FAILED',
           errorCode: 'EXTRACTION_FAILED',
-          errorMessage: error instanceof Error ? error.message : 'Unknown error',
+          errorMessage: 'We could not analyze this content. Please try again or enter the details manually.',
           processingCompletedAt: new Date(),
         },
       });
@@ -133,22 +148,34 @@ export class ExtractionsService {
     return { finalResult: result, warnings, confidenceLevel };
   }
 
-  async getExtraction(id: string) {
+  async getExtraction(id: string, userId: string): Promise<ExtractionResponseDto> {
     const ext = await this.prisma.extraction.findUnique({
       where: { id },
     });
-    if (!ext) throw new NotFoundException('Extraction not found');
-    return ext;
+    if (!ext || ext.userId !== userId) throw new NotFoundException('Extraction not found');
+    return {
+      id: ext.id,
+      importId: ext.importId,
+      status: ext.status as ExtractionResponseDto['status'],
+      result: ext.result as unknown as ExtractionResult | null,
+      confidenceLevel: ext.confidenceLevel as ExtractionResponseDto['confidenceLevel'],
+      warnings: ext.warnings as unknown as ExtractionResponseDto['warnings'],
+      errorCode: ext.errorCode,
+      errorMessage: ext.errorMessage,
+      createdAt: ext.createdAt.toISOString(),
+      updatedAt: ext.updatedAt.toISOString(),
+      processingStartedAt: ext.processingStartedAt?.toISOString() ?? null,
+      processingCompletedAt: ext.processingCompletedAt?.toISOString() ?? null,
+    };
   }
 
-  async confirmExtraction(id: string, userId: string, dto: ConfirmExtractionDto) {
+  async confirmExtraction(id: string, userId: string, dto: ConfirmExtractionDto): Promise<Opportunity> {
     const extraction = await this.prisma.extraction.findUnique({
       where: { id },
       include: { import: true },
     });
 
-    if (!extraction) throw new NotFoundException('Extraction not found');
-    if (extraction.userId !== userId) throw new BadRequestException('Unauthorized');
+    if (!extraction || extraction.userId !== userId) throw new NotFoundException('Extraction not found');
     if (extraction.status !== 'READY_FOR_REVIEW') {
       throw new BadRequestException('Extraction is not ready for review');
     }
@@ -189,7 +216,7 @@ export class ExtractionsService {
               confidence: dto.deadline.confidence,
               userConfirmed: dto.deadline.userConfirmed,
               evidence: dto.deadline.evidence,
-              alternativeCandidates: dto.deadline.alternativeCandidates as string[],
+              alternativeCandidates: [...dto.deadline.alternativeCandidates],
             }
           }
         },
@@ -202,6 +229,6 @@ export class ExtractionsService {
       return opp;
     });
 
-    return opportunity;
+    return OpportunityMapper.toDomain(opportunity);
   }
 }

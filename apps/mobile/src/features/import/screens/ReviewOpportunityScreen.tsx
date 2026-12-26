@@ -4,6 +4,7 @@ import { ScreenContainer } from '../../../components/ScreenContainer';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useConfirmExtraction } from '../../../data/hooks/useExtractionHooks';
+import type { DeadlineKind } from '@applyalert/contracts';
 import type { AddStackScreenProps } from '../../../app/navigation/types';
 import { ChevronLeft, Info } from 'lucide-react-native';
 
@@ -24,7 +25,19 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
       return;
     }
 
-    const kind = date ? (initialData.deadline?.kind || 'DATE_ONLY') : 'NONE_STATED';
+    const localDate = date.trim();
+    if (localDate && !/^\d{4}-\d{2}-\d{2}$/.test(localDate)) {
+      Alert.alert('Check the deadline', 'Enter the date as YYYY-MM-DD, for example 2027-01-31.');
+      return;
+    }
+
+    // The AI may return HH:mm; storage requires HH:mm:ss
+    const time = /^(\d{2}:\d{2})(:\d{2})?$/.exec(initialData.deadline?.time ?? '');
+    const localTime = localDate && time ? `${time[1]}${time[2] ?? ':00'}` : null;
+    const aiKind = initialData.deadline?.kind;
+    let kind: DeadlineKind;
+    if (localDate) kind = localTime && aiKind === 'EXACT_INSTANT' ? 'EXACT_INSTANT' : 'DATE_ONLY';
+    else kind = aiKind === 'ROLLING' || aiKind === 'CLOSED' ? aiKind : 'NONE_STATED';
 
     confirmExtraction.mutate(
       {
@@ -38,13 +51,13 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
           funding: initialData.funding || null,
           applicationUrl: url.trim() || null,
           deadline: {
-            kind: kind,
-            originalText: date || null,
-            localDate: date || null,
-            localTime: initialData.deadline?.time || null,
+            kind,
+            originalText: localDate || null,
+            localDate: localDate || null,
+            localTime,
             timezone: initialData.deadline?.timezone || null,
             utcInstant: null,
-            confidence: initialData.deadline?.confidence || 0.8,
+            confidence: initialData.deadline?.confidence ?? 0.8,
             userConfirmed: true,
             evidence: initialData.deadline?.evidence || null,
             alternativeCandidates: [],

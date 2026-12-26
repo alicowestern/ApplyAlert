@@ -11,9 +11,6 @@ describe('OpportunitiesService', () => {
 
   beforeEach(async () => {
     mockPrisma = {
-      user: {
-        upsert: jest.fn().mockResolvedValue({ id: 'user-1' }),
-      },
       opportunity: {
         create: jest.fn(),
         findMany: jest.fn(),
@@ -127,11 +124,6 @@ describe('OpportunitiesService', () => {
 
       const result = await service.create('user-1', dto);
 
-      expect(mockPrisma.user.upsert).toHaveBeenCalledWith({
-        where: { id: 'user-1' },
-        create: { id: 'user-1' },
-        update: {},
-      });
       expect(mockPrisma.opportunity.create).toHaveBeenCalled();
       expect(result.id).toBe('opp-1');
       expect(result.deadline.kind).toBe('DATE_ONLY');

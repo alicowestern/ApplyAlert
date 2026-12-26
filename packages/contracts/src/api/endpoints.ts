@@ -51,7 +51,10 @@ export interface ListOpportunitiesQuery {
 /**
  * Data Transfer Object for creating an Opportunity.
  */
-export type CreateOpportunityDto = Omit<Opportunity, 'id' | 'createdAt' | 'updatedAt' | 'appliedAt' | 'archivedAt'>;
+export type CreateOpportunityDto = Omit<Opportunity, 'id' | 'createdAt' | 'updatedAt' | 'appliedAt' | 'archivedAt'> & {
+  /** Client-generated UUID, so items created offline keep their ID after sync. */
+  readonly id?: string;
+};
 
 /**
  * Data Transfer Object for updating an Opportunity.

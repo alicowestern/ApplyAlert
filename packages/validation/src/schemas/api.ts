@@ -7,6 +7,8 @@ export const CreateOpportunityDtoSchema = OpportunitySchema.omit({
   updatedAt: true,
   appliedAt: true,
   archivedAt: true,
+}).extend({
+  id: z.string().uuid().optional(),
 });
 
 export const UpdateOpportunityDtoSchema = OpportunitySchema.pick({

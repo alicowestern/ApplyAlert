@@ -12,7 +12,7 @@
  */
 
 import type { Opportunity } from '@applyalert/contracts';
-import { ApiClient, ApiClientError } from '../services/api/ApiClient';
+import { ApiClient, ApiClientError, defaultApiClient } from '../services/api/ApiClient';
 import { syncQueue, type SyncOperation } from './SyncQueue';
 import { opportunityRepository } from '../repository';
 
@@ -32,9 +32,11 @@ export interface SyncResult {
 export class SyncService {
   private readonly apiClient: ApiClient;
   private syncing = false;
+  /** Bumped by abort() so a running sync can tell it is stale. */
+  private generation = 0;
 
   constructor(apiClient?: ApiClient) {
-    this.apiClient = apiClient || new ApiClient();
+    this.apiClient = apiClient || defaultApiClient;
   }
 
   /**
@@ -42,6 +44,14 @@ export class SyncService {
    */
   isSyncing(): boolean {
     return this.syncing;
+  }
+
+  /**
+   * Stop a running sync from sending or storing anything more.
+   * Used when the signed-in user changes.
+   */
+  abort(): void {
+    this.generation += 1;
   }
 
   /**
@@ -112,28 +122,32 @@ export class SyncService {
    */
   private async pushChanges(): Promise<{ pushed: number; failed: number; errors: string[] }> {
     const operations = syncQueue.getAll();
+    const generation = this.generation;
     let pushed = 0;
     let failed = 0;
     const errors: string[] = [];
 
     for (const op of operations) {
+      if (generation !== this.generation) break;
       try {
         await this.processOperation(op);
         syncQueue.dequeue(op.id);
         pushed++;
       } catch (e) {
+        // Being offline or signed out says nothing about the change itself, so it
+        // must not use up retries: exhausted changes are dropped for good.
+        if (this.isTemporaryError(e)) {
+          errors.push('Server unavailable, stopping push');
+          failed++;
+          break;
+        }
+
         const errorMsg = e instanceof Error ? e.message : 'Unknown error';
         const shouldRetry = syncQueue.markFailed(op.id, errorMsg);
         failed++;
 
         if (!shouldRetry) {
           errors.push(`Operation ${op.type} for ${op.opportunityId} exhausted retries: ${errorMsg}`);
-        }
-
-        // If it's a network error, stop processing — no point trying remaining ops
-        if (this.isNetworkError(e)) {
-          errors.push('Network unavailable, stopping push');
-          break;
         }
       }
     }
@@ -155,6 +169,7 @@ export class SyncService {
       case 'CREATE':
         if (!op.payload) throw new Error('CREATE operation missing payload');
         await this.apiClient.createOpportunity({
+          id: op.opportunityId,
           title: op.payload.title,
           organization: op.payload.organization,
           opportunityType: op.payload.opportunityType,
@@ -219,6 +234,7 @@ export class SyncService {
   private async pullChanges(): Promise<{ pulled: number; errors: string[] }> {
     let pulled = 0;
     const errors: string[] = [];
+    const generation = this.generation;
 
     try {
       // Fetch all remote opportunities (paginated)
@@ -258,9 +274,14 @@ export class SyncService {
       }
       const localOpps = localResult.value;
       const localMap = new Map(localOpps.map(o => [o.id, o]));
+      const pendingIds = new Set(syncQueue.getAll().map(op => op.opportunityId));
 
       // Merge: for each remote item, update local if remote is newer
       for (const remote of remoteOpps) {
+        if (generation !== this.generation) break;
+        // Unsent local changes win; otherwise we'd undo an edit or revive a deleted item
+        if (pendingIds.has(remote.id)) continue;
+
         const local = localMap.get(remote.id);
 
         if (!local) {
@@ -277,7 +298,7 @@ export class SyncService {
         // If local is newer or equal, keep local version (it will be pushed in next sync)
       }
     } catch (e) {
-      if (this.isNetworkError(e)) {
+      if (this.isTemporaryError(e)) {
         errors.push('Network unavailable, skipping pull');
       } else {
         errors.push(e instanceof Error ? e.message : 'Unknown pull error');
@@ -288,11 +309,11 @@ export class SyncService {
   }
 
   /**
-   * Check if an error is a network connectivity issue.
+   * Check if an error is about the connection, session or server load rather than the request.
    */
-  private isNetworkError(e: unknown): boolean {
+  private isTemporaryError(e: unknown): boolean {
     if (e instanceof ApiClientError) {
-      return e.code === 'HTTP_ERROR' && (e.status === undefined || e.status === 0);
+      return !e.status || e.status === 401 || e.status === 429 || e.status >= 502;
     }
     if (e instanceof TypeError && e.message.includes('Network request failed')) {
       return true;

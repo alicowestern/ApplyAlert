@@ -4,6 +4,14 @@
   "private": true,
   "description": "ApplyAlert backend API",
   "scripts": {
+    "build:deps": "pnpm --filter @applyalert/contracts build && pnpm --filter @applyalert/validation build",
+    "prebuild": "pnpm run build:deps",
+    "prestart": "pnpm run build:deps",
+    "prestart:dev": "pnpm run build:deps",
+    "prestart:debug": "pnpm run build:deps",
+    "pretest": "pnpm run build:deps",
+    "pretest:e2e": "pnpm run build:deps",
+    "pretypecheck": "pnpm run build:deps",
     "build": "nest build",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
@@ -18,7 +26,8 @@
     "test:e2e": "jest --config ./test/jest-e2e.json",
     "typecheck": "tsc --noEmit",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev"
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy"
   },
   "dependencies": {
     "@applyalert/config": "workspace:*",
@@ -29,6 +38,7 @@
     "@nestjs/core": "^10.0.0",
     "@nestjs/platform-express": "^10.0.0",
     "@nestjs/swagger": "^7.3.0",
+    "@nestjs/throttler": "^6.8.0",
     "@prisma/client": "^5.10.0",
     "cheerio": "^1.2.0",
     "date-fns": "^4.4.0",
