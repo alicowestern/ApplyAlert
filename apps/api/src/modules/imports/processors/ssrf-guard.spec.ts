@@ -1,4 +1,8 @@
-import { SsrfGuard } from './ssrf-guard';
+import { once } from 'events';
+import { createServer } from 'http';
+import type { AddressInfo } from 'net';
+import { fetch } from 'undici';
+import { isPublicAddress, SsrfGuard } from './ssrf-guard';
 
 describe('SsrfGuard', () => {
   let guard: SsrfGuard;
@@ -112,5 +116,36 @@ describe('SsrfGuard', () => {
         expect(result.safe).toBe(true);
       }
     });
+  });
+});
+
+describe('isPublicAddress', () => {
+  it.each([
+    '127.0.0.1', '100.64.0.1', '198.18.0.1', '224.0.0.1', '255.255.255.255',
+    '::1', '::', '::ffff:169.254.169.254', '::ffff:a9fe:a9fe', '64:ff9b::a9fe:a9fe', '2002:7f00:1::',
+    'fd12:3456::1', 'fc00::1', 'fe80::1', 'fe90::1', 'ff02::1', 'fd00:ec2::254', 'not-an-ip',
+  ])('blocks %s', (address) => expect(isPublicAddress(address)).toBe(false));
+
+  it.each(['8.8.8.8', '172.32.0.1', '2606:4700:4700::1111'])('allows %s', (address) =>
+    expect(isPublicAddress(address)).toBe(true));
+});
+
+describe('connection-time protection', () => {
+  it('rejects bracketed IPv6 and encoded IPv4 hosts', async () => {
+    const guard = new SsrfGuard();
+    for (const url of ['http://[::1]/', 'http://[::ffff:127.0.0.1]/', 'http://2130706433/', 'http://0x7f.1/']) {
+      expect((await guard.validateUrl(url)).safe).toBe(false);
+    }
+  });
+
+  it('refuses to connect when a hostname resolves to a private address', async () => {
+    const server = createServer((_req, res) => res.end('internal')).listen(0);
+    await once(server, 'listening');
+    const { port } = server.address() as AddressInfo;
+    // Skips validateUrl on purpose: this is what DNS rebinding looks like
+    await expect(
+      fetch(`http://localhost:${port}/`, { dispatcher: new SsrfGuard().dispatcher }),
+    ).rejects.toMatchObject({ cause: { message: expect.stringContaining('Blocked address') } });
+    server.close();
   });
 });

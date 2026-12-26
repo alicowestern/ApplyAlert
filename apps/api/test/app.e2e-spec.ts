@@ -5,7 +5,7 @@
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createHash, randomBytes, randomUUID } from 'crypto';
-import { mkdtempSync, rmSync } from 'fs';
+import { existsSync, mkdtempSync, readdirSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import request from 'supertest';
@@ -18,9 +18,11 @@ Object.assign(process.env, {
   PUBLIC_API_URL: 'https://api.example.test',
   LINKEDIN_CLIENT_ID: 'client-id',
   LINKEDIN_CLIENT_SECRET: 'client-secret',
+  AI_DAILY_LIMIT: '2',
 });
 
 import { AppModule } from '../src/app.module';
+import { MailService } from '../src/mail/mail.service';
 import { configureApp } from '../src/app.setup';
 import { PrismaService } from '../src/prisma/prisma.service';
 
@@ -49,6 +51,7 @@ describe('API (e2e)', () => {
   let prisma: PrismaService;
   let linkedInProfile: Record<string, unknown>;
   let openAiRequests: any[];
+  let sendMail: jest.SpyInstance;
   const userIds: string[] = [];
   let ipCounter = 0;
 
@@ -95,10 +98,12 @@ describe('API (e2e)', () => {
     configureApp(app);
     await app.init();
     prisma = app.get(PrismaService);
+    sendMail = jest.spyOn(app.get(MailService), 'send').mockResolvedValue(undefined);
   });
 
   beforeEach(() => {
     openAiRequests = [];
+    sendMail.mockClear();
   });
 
   afterAll(async () => {
@@ -117,7 +122,7 @@ describe('API (e2e)', () => {
       const res = await api('post', '/auth/login')
         .send({ email: ` ${email.toUpperCase()} `, password: PASSWORD })
         .expect(200);
-      expect(res.body.data.user).toEqual({ id, email, displayName: null });
+      expect(res.body.data.user).toEqual({ id, email, displayName: null, hasPassword: true });
 
       const stored = await prisma.user.findUniqueOrThrow({ where: { id }, include: { sessions: true } });
       expect(stored.passwordHash).not.toContain(PASSWORD);
@@ -169,10 +174,75 @@ describe('API (e2e)', () => {
 
   it('requires sign-in and ignores the old x-dev-user-id header', async () => {
     const { id } = await register();
-    for (const path of ['/opportunities', '/imports', '/reminders', '/extractions/x']) {
+    for (const path of ['/opportunities', '/imports', '/extractions/x']) {
       await api('get', path).set('x-dev-user-id', id).expect(401);
     }
     await api('get', '/health').expect(200);
+  });
+
+  describe('password reset', () => {
+    const requestCode = async (email: string) => {
+      await api('post', '/auth/password-reset/request').send({ email }).expect(204);
+      for (let i = 0; i < 50 && !sendMail.mock.calls.length; i++) await new Promise((r) => setTimeout(r, 50));
+      const [to, , text] = sendMail.mock.calls[0];
+      expect(to).toBe(email);
+      return /\d{8}/.exec(text)![0];
+    };
+    const confirm = (email: string, code: string) =>
+      api('post', '/auth/password-reset/confirm').send({ email, code, password: 'brand new pass' });
+
+    it('sets a new password once and signs out other devices', async () => {
+      const { email, token } = await register();
+      const code = await requestCode(email);
+      const res = await confirm(email, code).expect(200);
+      await api('get', '/auth/me', res.body.data.token).expect(200);
+      await api('get', '/auth/me', token).expect(401);
+      await api('post', '/auth/login').send({ email, password: PASSWORD }).expect(401);
+      await api('post', '/auth/login').send({ email, password: 'brand new pass' }).expect(200);
+      await confirm(email, code).expect(400);
+    });
+
+    it('locks the code after five wrong guesses', async () => {
+      const { email } = await register();
+      const code = await requestCode(email);
+      const wrong = code === '00000000' ? '11111111' : '00000000';
+      const guesses = await Promise.all(Array.from({ length: 5 }, () => confirm(email, wrong)));
+      expect(guesses.map((r) => r.status)).toEqual(Array(5).fill(400));
+      await confirm(email, code).expect(400);
+    });
+
+    it('does not reveal unknown emails or resend within a minute', async () => {
+      await api('post', '/auth/password-reset/request').send({ email: uniqueEmail() }).expect(204);
+      const { email } = await register();
+      await requestCode(email);
+      await api('post', '/auth/password-reset/request').send({ email }).expect(204);
+      await new Promise((r) => setTimeout(r, 300));
+      expect(sendMail).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it('deletes the account with all its data and files', async () => {
+    const { token, id, email } = await register();
+    await api('post', '/opportunities', token).send(opportunity()).expect(201);
+    await api('post', '/imports/file', token)
+      .attach('file', Buffer.from('x'), { filename: 'a.png', contentType: 'image/png' })
+      .expect(201);
+    expect(existsSync(join(uploadDir, id))).toBe(true);
+
+    await api('post', '/auth/delete-account', token).send({ password: 'wrong' }).expect(401);
+    await api('post', '/auth/delete-account', token).send({ password: PASSWORD }).expect(204);
+
+    expect(await prisma.opportunity.count({ where: { userId: id } })).toBe(0);
+    expect(await prisma.import.count({ where: { userId: id } })).toBe(0);
+    const files = readdirSync(join(uploadDir, id), { recursive: true, withFileTypes: true });
+    expect(files.filter((f) => f.isFile())).toHaveLength(0);
+    await api('get', '/auth/me', token).expect(401);
+    await api('post', '/auth/login').send({ email, password: PASSWORD }).expect(401);
+  });
+
+  it('accepts long pasted text', async () => {
+    const { token } = await register();
+    await api('post', '/imports/text', token).send({ text: 'é'.repeat(100_000) }).expect(201);
   });
 
   describe('LinkedIn sign-in', () => {
@@ -287,6 +357,29 @@ describe('API (e2e)', () => {
       await api('post', `/extractions/${extraction.id}/confirm`, owner.token).send({}).expect(400);
       const saved = await api('post', `/extractions/${extraction.id}/confirm`, owner.token).send(dto).expect(201);
       expect(saved.body.data.opportunity).toMatchObject({ title: 'Rhodes', source: { rawText: text } });
+      // A double tap must not save it twice
+      await api('post', `/extractions/${extraction.id}/confirm`, owner.token).send(dto).expect(400);
+    });
+
+    it('enforces the daily AI limit and restarts interrupted work', async () => {
+      const { token } = await register();
+      const extract = async () => {
+        const imp = await api('post', '/imports/text', token).send({ text: 'Apply by January 10, 2030.' }).expect(201);
+        return api('post', `/imports/${imp.body.data.id}/extract`, token);
+      };
+      const first = (await extract()).body.data.id;
+      await waitForExtraction(first, token);
+      const { importId } = await prisma.extraction.update({
+        where: { id: first },
+        data: { status: 'PROCESSING', processingStartedAt: new Date(0) },
+      });
+      await api('post', `/imports/${importId}/extract`, token).expect(202);
+      expect((await waitForExtraction(first, token)).status).toBe('READY_FOR_REVIEW');
+
+      expect((await extract()).status).toBe(202);
+      const third = await extract();
+      expect(third.status).toBe(429);
+      expect(third.body.error.code).toBe('AI_LIMIT_REACHED');
     });
 
     it('sends uploaded images to the AI', async () => {

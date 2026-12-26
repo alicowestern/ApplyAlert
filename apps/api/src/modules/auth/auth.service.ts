@@ -78,5 +78,5 @@ export class AuthService {
 }
 
 function toAuthUser(user: User): AuthUser {
-  return { id: user.id, email: user.email, displayName: user.displayName };
+  return { id: user.id, email: user.email, displayName: user.displayName, hasPassword: !!user.passwordHash };
 }

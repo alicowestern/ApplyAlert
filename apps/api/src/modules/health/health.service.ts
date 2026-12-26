@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, ServiceUnavailableException } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
@@ -21,13 +21,9 @@ export class HealthService {
         database: 'connected',
         timestamp: new Date().toISOString(),
       };
-    } catch (error) {
-      return {
-        status: 'not_ready',
-        database: 'disconnected',
-        error: (error as Error).message,
-        timestamp: new Date().toISOString(),
-      };
+    } catch {
+      // A 5xx status is what load balancers and uptime monitors act on
+      throw new ServiceUnavailableException('Database unavailable');
     }
   }
 }

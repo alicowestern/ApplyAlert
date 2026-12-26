@@ -8,6 +8,9 @@ import { OBJECT_STORAGE, type ObjectStorage } from '../../../storage/object-stor
 import { ExtractionProvider, ExtractionContext, RawAiResult } from './extraction-provider.interface';
 import { OPPORTUNITY_EXTRACTION_PROMPT_V1 } from '../prompts/opportunity-extraction.v1';
 
+/** Keeps very long pages from running up the AI bill; details appear well before this. */
+const MAX_SOURCE_CHARS = 60_000;
+
 @Injectable()
 export class OpenAiExtractionProvider implements ExtractionProvider {
   private readonly logger = new Logger(OpenAiExtractionProvider.name);
@@ -24,6 +27,8 @@ export class OpenAiExtractionProvider implements ExtractionProvider {
     // Fallback for tests or local dev if key isn't provided right away
     this.openai = new OpenAI({ 
       apiKey: apiKey || 'dummy-key',
+      timeout: 60_000,
+      maxRetries: 1,
     });
   }
 
@@ -96,8 +101,6 @@ export class OpenAiExtractionProvider implements ExtractionProvider {
       content += `${input.text}\n`;
     }
     
-    content += '\n--- SOURCE TEXT END ---\n';
-
-    return content;
+    return `${content.slice(0, MAX_SOURCE_CHARS)}\n--- SOURCE TEXT END ---\n`;
   }
 }

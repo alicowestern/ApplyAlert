@@ -1,4 +1,7 @@
 {
   "name": "ApplyAlert",
-  "displayName": "ApplyAlert"
+  "displayName": "ApplyAlert",
+  "version": "1.0.0",
+  "apiUrl": "",
+  "privacyPolicyUrl": ""
 }

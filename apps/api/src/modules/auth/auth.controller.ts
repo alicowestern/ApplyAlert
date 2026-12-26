@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Logger, Post, Query, Req, Res } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
@@ -7,17 +7,25 @@ import type {
   AuthProviders,
   AuthSession,
   AuthUser,
+  DeleteAccountDto,
   EmailCredentialsDto,
   LinkedInExchangeDto,
+  PasswordResetConfirmDto,
+  PasswordResetRequestDto,
 } from '@applyalert/contracts';
 import {
+  DeleteAccountSchema,
   LinkedInChallengeSchema,
   LinkedInExchangeSchema,
   LoginSchema,
+  PasswordResetConfirmSchema,
+  PasswordResetRequestSchema,
   RegisterSchema,
 } from '@applyalert/validation';
+import { MailService } from '../../mail/mail.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
 import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
+import { AccountService } from './account.service';
 import { AuthenticatedUser, getBearerToken, Public } from './auth.guard';
 import { AuthService } from './auth.service';
 import { LinkedInService } from './linkedin.service';
@@ -28,8 +36,12 @@ const StrictLimit = () => Throttle({ default: { limit: 10, ttl: 60_000 } });
 @ApiTags('auth')
 @Controller({ path: 'auth', version: '1' })
 export class AuthController {
+  private readonly logger = new Logger(AuthController.name);
+
   constructor(
     private readonly authService: AuthService,
+    private readonly accounts: AccountService,
+    private readonly mail: MailService,
     private readonly linkedIn: LinkedInService,
   ) {}
 
@@ -67,11 +79,45 @@ export class AuthController {
     return { success: true, data: await this.authService.getUser(user.id), error: null };
   }
 
+  @StrictLimit()
+  @Post('delete-account')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Permanently delete the account and all its data' })
+  async deleteAccount(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(DeleteAccountSchema)) dto: DeleteAccountDto,
+  ): Promise<void> {
+    await this.accounts.deleteAccount(user.id, dto.password);
+  }
+
+  @Public()
+  @StrictLimit()
+  @Post('password-reset/request')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Email a password reset code, if the account exists' })
+  requestPasswordReset(@Body(new ZodValidationPipe(PasswordResetRequestSchema)) dto: PasswordResetRequestDto): void {
+    // Not awaited: response time would reveal whether the account exists
+    this.accounts
+      .sendResetCode(dto.email)
+      .catch((err: Error) => this.logger.error(`Password reset email failed: ${err.message}`));
+  }
+
+  @Public()
+  @StrictLimit()
+  @Post('password-reset/confirm')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Set a new password with the emailed code; signs out other devices' })
+  async confirmPasswordReset(
+    @Body(new ZodValidationPipe(PasswordResetConfirmSchema)) dto: PasswordResetConfirmDto,
+  ): Promise<ApiResponse<AuthSession>> {
+    return { success: true, data: await this.accounts.resetPassword(dto), error: null };
+  }
+
   @Public()
   @Get('providers')
   @ApiOperation({ summary: 'List optional sign-in methods' })
   providers(): ApiResponse<AuthProviders> {
-    return { success: true, data: { linkedin: this.linkedIn.isConfigured() }, error: null };
+    return { success: true, data: { linkedin: this.linkedIn.isConfigured(), passwordReset: this.mail.isAvailable() }, error: null };
   }
 
   @Public()

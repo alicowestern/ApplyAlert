@@ -1,4 +1,13 @@
-import { Injectable, Logger, Inject, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  Inject,
+  HttpException,
+  HttpStatus,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { PrismaService } from '../../prisma/prisma.service';
 import type { Extraction } from '@prisma/client';
 import {
@@ -14,6 +23,9 @@ import { ExtractionProvider, EXTRACTION_PROVIDER } from './providers/extraction-
 import { EXTRACTION_PROMPT_VERSION, EXTRACTION_SCHEMA_VERSION } from './prompts/opportunity-extraction.v1';
 import { parseISO, isValid } from 'date-fns';
 
+/** Longer than the AI provider's own timeouts, so only interrupted work is restarted. */
+const STALE_AFTER_MS = 3 * 60 * 1000;
+
 @Injectable()
 export class ExtractionsService {
   private readonly logger = new Logger(ExtractionsService.name);
@@ -21,6 +33,7 @@ export class ExtractionsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly importsService: ImportsService,
+    private readonly config: ConfigService,
     @Inject(EXTRACTION_PROVIDER) private readonly provider: ExtractionProvider,
   ) {}
 
@@ -34,6 +47,7 @@ export class ExtractionsService {
     });
 
     if (!extraction) {
+      await this.assertWithinDailyLimit(userId);
       extraction = await this.prisma.extraction.create({
         data: {
           importId,
@@ -43,7 +57,11 @@ export class ExtractionsService {
       });
     }
 
-    if (extraction.status === 'PROCESSING' || extraction.status === 'READY_FOR_REVIEW') {
+    // A server restart loses in-flight work; treat old PROCESSING rows as abandoned
+    const inProgress =
+      extraction.status === 'PROCESSING' &&
+      Date.now() - (extraction.processingStartedAt?.getTime() ?? 0) < STALE_AFTER_MS;
+    if (inProgress || extraction.status === 'READY_FOR_REVIEW' || extraction.status === 'CONFIRMED') {
       return extraction;
     }
 
@@ -64,6 +82,18 @@ export class ExtractionsService {
     });
 
     return extraction;
+  }
+
+  private async assertWithinDailyLimit(userId: string): Promise<void> {
+    const used = await this.prisma.extraction.count({
+      where: { userId, createdAt: { gt: new Date(Date.now() - 24 * 60 * 60 * 1000) } },
+    });
+    if (used >= this.config.getOrThrow<number>('AI_DAILY_LIMIT')) {
+      throw new HttpException(
+        { code: 'AI_LIMIT_REACHED', message: 'Daily AI import limit reached. You can still add opportunities manually.' },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
   }
 
   private async processExtraction(extractionId: string, input: ExtractionInput) {
@@ -182,6 +212,13 @@ export class ExtractionsService {
 
     // Wrap in transaction: create Opportunity + Source + Deadline
     const opportunity = await this.prisma.$transaction(async (tx) => {
+      // Only one request can claim it, so a double tap can't create two opportunities
+      const { count } = await tx.extraction.updateMany({
+        where: { id, status: 'READY_FOR_REVIEW' },
+        data: { status: 'CONFIRMED' },
+      });
+      if (count === 0) throw new BadRequestException('This import was already saved');
+
       const opp = await tx.opportunity.create({
         data: {
           userId,

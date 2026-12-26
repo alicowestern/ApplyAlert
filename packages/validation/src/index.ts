@@ -52,4 +52,7 @@ export {
   LoginSchema,
   LinkedInExchangeSchema,
   LinkedInChallengeSchema,
+  PasswordResetRequestSchema,
+  PasswordResetConfirmSchema,
+  DeleteAccountSchema,
 } from './schemas/auth';

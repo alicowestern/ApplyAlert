@@ -5,7 +5,7 @@ import { HealthModule } from './modules/health/health.module';
 import { OpportunitiesModule } from './modules/opportunities/opportunities.module';
 import { ImportsModule } from './modules/imports/imports.module';
 import { ExtractionsModule } from './modules/extractions/extractions.module';
-import { RemindersModule } from './modules/reminders/reminders.module';
+import { MailModule } from './mail/mail.module';
 import { StorageModule } from './storage/storage.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { RequestIdMiddleware } from './common/middleware/request-id.middleware';
@@ -20,12 +20,12 @@ import { configuration } from './config/configuration';
     }),
     PrismaModule,
     StorageModule,
+    MailModule,
     AuthModule,
     HealthModule,
     OpportunitiesModule,
     ImportsModule,
     ExtractionsModule,
-    RemindersModule,
   ],
   controllers: [],
   providers: [],
@@ -34,6 +34,6 @@ export class AppModule implements NestModule {
   configure(consumer: MiddlewareConsumer) {
     consumer
       .apply(RequestIdMiddleware)
-      .forRoutes('*');
+      .forRoutes('{*path}');
   }
 }

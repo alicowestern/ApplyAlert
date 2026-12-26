@@ -26,14 +26,6 @@ export type {
   RawInput,
 } from './domain/input';
 
-export type {
-  Reminder,
-  ReminderType,
-  ReminderStatus,
-  ReminderChannel
-} from './domain/reminder';
-export { DEFAULT_REMINDER_OFFSETS_DAYS } from './domain/reminder';
-
 // Import domain types
 export type {
   ImportStatus,
@@ -95,4 +87,7 @@ export type {
   AuthProviders,
   EmailCredentialsDto,
   LinkedInExchangeDto,
+  DeleteAccountDto,
+  PasswordResetRequestDto,
+  PasswordResetConfirmDto,
 } from './api/auth';

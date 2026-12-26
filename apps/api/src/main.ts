@@ -5,14 +5,10 @@ import { AppModule } from './app.module';
 import { configureApp } from './app.setup';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
-    cors: {
-      origin: process.env.CORS_ORIGIN || '*',
-      methods: 'GET,HEAD,PUT,PATCH,POST,DELETE,OPTIONS',
-      credentials: true,
-    },
-  });
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  if (process.env.CORS_ORIGIN) app.enableCors({ origin: process.env.CORS_ORIGIN.split(',') });
   configureApp(app);
+  app.enableShutdownHooks(); // Finish requests and close the database on SIGTERM
 
   const port = process.env.PORT || 3000;
 

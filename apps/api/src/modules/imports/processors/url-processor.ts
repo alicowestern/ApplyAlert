@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as crypto from 'crypto';
+import { fetch, type Response } from 'undici';
 import type { ContentSection, DiscoveredLink, ImportErrorCode } from '@applyalert/contracts';
 import { SsrfGuard } from './ssrf-guard';
 import { extractHtml, type HtmlExtractionResult } from './html-extractor';
@@ -67,28 +68,24 @@ export class UrlProcessor {
         );
       }
 
-      // 2. Fetch with manual redirect handling & timeout
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-
+      // 2. Fetch with manual redirect handling. The timeout also covers the body.
       try {
         response = await fetch(currentUrl, {
           method: 'GET',
           redirect: 'manual',
-          signal: controller.signal,
+          signal: AbortSignal.timeout(timeoutMs),
+          dispatcher: this.ssrfGuard.dispatcher,
           headers: {
             'User-Agent': 'ApplyAlert-Bot/1.0 (+https://applyalert.app)',
             Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.8',
           },
         });
       } catch (err: unknown) {
-        if (err instanceof Error && err.name === 'AbortError') {
+        if (err instanceof Error && err.name === 'TimeoutError') {
           throw new UrlProcessingError('FETCH_TIMEOUT', `Request timed out after ${timeoutMs}ms`);
         }
         const message = err instanceof Error ? err.message : 'Unknown fetch error';
         throw new UrlProcessingError('FETCH_FAILED', `Failed to fetch URL: ${message}`);
-      } finally {
-        clearTimeout(timer);
       }
 
       // 3. Handle redirects manually to validate each target against SSRF
@@ -100,6 +97,7 @@ export class UrlProcessor {
 
         try {
           currentUrl = new URL(location, currentUrl).toString();
+          await response.body?.cancel();
         } catch {
           throw new UrlProcessingError('INVALID_URL', 'Invalid redirect target URL');
         }
@@ -146,13 +144,7 @@ export class UrlProcessor {
       );
     }
 
-    const rawBody = await response.text();
-    if (rawBody.length > maxBytes) {
-      throw new UrlProcessingError(
-        'CONTENT_TOO_LARGE',
-        `Content body exceeds maximum size of ${maxBytes} bytes`,
-      );
-    }
+    const rawBody = await this.readBody(response, maxBytes);
 
     if (!rawBody.trim()) {
       throw new UrlProcessingError('EMPTY_CONTENT', 'Fetched page contains no content');
@@ -200,5 +192,27 @@ export class UrlProcessor {
       sections: extraction.sections,
       links: extraction.links,
     };
+  }
+
+  /** Stops at the limit instead of loading an endless response into memory. */
+  private async readBody(response: Response, maxBytes: number): Promise<string> {
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    try {
+      for await (const chunk of response.body ?? []) {
+        size += chunk.byteLength;
+        if (size > maxBytes) {
+          throw new UrlProcessingError('CONTENT_TOO_LARGE', `Content body exceeds maximum size of ${maxBytes} bytes`);
+        }
+        chunks.push(chunk);
+      }
+    } catch (err: unknown) {
+      if (err instanceof UrlProcessingError) throw err;
+      if (err instanceof Error && err.name === 'TimeoutError') {
+        throw new UrlProcessingError('FETCH_TIMEOUT', 'Request timed out while reading the page');
+      }
+      throw new UrlProcessingError('FETCH_FAILED', 'Connection failed while reading the page');
+    }
+    return Buffer.concat(chunks).toString('utf8');
   }
 }

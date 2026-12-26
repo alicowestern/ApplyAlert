@@ -18,10 +18,10 @@ model User {
   linkedInId   String? @unique
 
   sessions      Session[]
+  passwordReset PasswordReset?
   opportunities Opportunity[]
   imports       Import[]
   extractions   Extraction[]
-  reminders     Reminder[]
 }
 
 model Session {
@@ -34,6 +34,17 @@ model Session {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
+}
+
+/// At most one active password-reset code per user.
+model PasswordReset {
+  userId    String   @id
+  codeHash  String
+  attempts  Int      @default(0)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 /// Short-lived state for one in-progress LinkedIn sign-in.
@@ -68,10 +79,9 @@ model Opportunity {
   archivedAt     DateTime?
 
   // Relations
-  user           User              @relation(fields: [userId], references: [id])
+  user           User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   source         OpportunitySource?
   deadline       OpportunityDeadline?
-  reminders      Reminder[]
 
   @@index([userId, status])
   @@index([userId, archivedAt])
@@ -146,7 +156,7 @@ model Import {
   processingCompletedAt DateTime?
 
   // Relations
-  user User @relation(fields: [userId], references: [id])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   extraction Extraction?
 
   @@index([userId, status])
@@ -158,7 +168,7 @@ model Extraction {
   id        String   @id @default(uuid())
   importId  String   @unique
   userId    String
-  status    String   // PENDING, PROCESSING, READY_FOR_REVIEW, FAILED, CANCELLED
+  status    String   // PENDING, PROCESSING, READY_FOR_REVIEW, CONFIRMED, FAILED, CANCELLED
 
   provider      String?
   model         String?
@@ -179,31 +189,8 @@ model Extraction {
 
   // Relations
   import Import @relation(fields: [importId], references: [id], onDelete: Cascade)
-  user   User   @relation(fields: [userId], references: [id])
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, status])
   @@index([createdAt])
-}
-
-model Reminder {
-  id               String    @id @default(uuid())
-  userId           String
-  opportunityId    String
-  type             String    // THIRTY_DAYS, FOURTEEN_DAYS, SEVEN_DAYS, THREE_DAYS, ONE_DAY, DEADLINE_DAY, CUSTOM
-  status           String    // PENDING, SCHEDULED, DELIVERED, CANCELLED, SKIPPED, FAILED
-  channel          String    // LOCAL, PUSH
-  scheduledFor     DateTime
-  createdAt        DateTime  @default(now())
-  updatedAt        DateTime  @updatedAt
-  deliveredAt      DateTime?
-  cancelledAt      DateTime?
-  deviceScheduleId String?
-
-  // Relations
-  user        User        @relation(fields: [userId], references: [id])
-  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
-
-  @@index([userId, status])
-  @@index([opportunityId, status])
-  @@index([scheduledFor, status])
 }

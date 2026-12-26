@@ -52,6 +52,9 @@ class ShareModule(private val reactContext: ReactApplicationContext) : ReactCont
         val action = intent.action
         val type = intent.type
 
+        // Copies from earlier shares are no longer needed
+        File(reactContext.cacheDir, "shared_uploads").deleteRecursively()
+
         payload.putString("sourcePackage", intent.getPackage() ?: intent.sender ?: "")
 
         if (Intent.ACTION_SEND == action) {
@@ -117,14 +120,13 @@ class ShareModule(private val reactContext: ReactApplicationContext) : ReactCont
                 if (it.moveToFirst()) {
                     val nameIndex = it.getColumnIndex(OpenableColumns.DISPLAY_NAME)
                     val sizeIndex = it.getColumnIndex(OpenableColumns.SIZE)
-                    if (nameIndex != -1) fileName = it.getString(nameIndex)
+                    if (nameIndex != -1) fileName = it.getString(nameIndex) ?: fileName
                     if (sizeIndex != -1) size = it.getLong(sizeIndex)
                 }
             }
-        } else if (uri.scheme == "file") {
-            val file = File(uri.path ?: "")
-            fileName = file.name
-            size = file.length()
+        } else {
+            // A file:// path could point at this app's own private data
+            return null
         }
 
         // We copy the file to our app's cache directory so it's accessible by React Native
@@ -135,7 +137,8 @@ class ShareModule(private val reactContext: ReactApplicationContext) : ReactCont
             if (!cacheDir.exists()) {
                 cacheDir.mkdirs()
             }
-            val tempFile = File(cacheDir, fileName)
+            // The sharing app controls fileName, so it must never become a path
+            val tempFile = File(cacheDir, UUID.randomUUID().toString())
             val outputStream = FileOutputStream(tempFile)
 
             inputStream.copyTo(outputStream)

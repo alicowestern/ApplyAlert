@@ -6,6 +6,8 @@ export interface AuthUser {
   readonly id: string;
   readonly email: string | null;
   readonly displayName: string | null;
+  /** False for LinkedIn-only accounts. */
+  readonly hasPassword: boolean;
 }
 
 export interface EmailCredentialsDto {
@@ -29,4 +31,22 @@ export interface AuthSession {
 /** Which optional sign-in methods this server has configured. */
 export interface AuthProviders {
   readonly linkedin: boolean;
+  /** True when the server can send reset emails. */
+  readonly passwordReset: boolean;
+}
+
+export interface PasswordResetRequestDto {
+  readonly email: string;
+}
+
+export interface PasswordResetConfirmDto {
+  readonly email: string;
+  /** 8-digit code from the email. */
+  readonly code: string;
+  readonly password: string;
+}
+
+export interface DeleteAccountDto {
+  /** Required when the account has a password. */
+  readonly password?: string;
 }

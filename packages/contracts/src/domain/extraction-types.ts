@@ -11,6 +11,7 @@ export type ExtractionStatus =
   | 'PENDING'
   | 'PROCESSING'
   | 'READY_FOR_REVIEW'
+  | 'CONFIRMED'
   | 'FAILED'
   | 'CANCELLED';
 
