@@ -136,7 +136,8 @@ export class ExtractionsService {
     } catch (error) {
       // Provider errors can contain internal details, so the user gets a generic message
       this.logger.error(`Extraction ${extractionId} failed: ${error instanceof Error ? error.message : error}`);
-      const busy = (error as { status?: number })?.status === 429;
+      const status = (error as { status?: number })?.status;
+      const busy = status === 429 || status === 503;
       await this.prisma.extraction.update({
         where: { id: extractionId },
         data: {

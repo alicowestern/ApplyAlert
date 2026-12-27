@@ -25,6 +25,6 @@ async function bootstrap() {
   }
 
   await app.listen(port);
-  console.log(`ApplyAlert API is running on: http://localhost:${port}/api/v1`);
+  console.log(`ApplyAlert API is running on port ${port}. Check it: http://localhost:${port}/api/v1/health`);
 }
 bootstrap();

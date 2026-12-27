@@ -13,7 +13,7 @@ export const EnvSchema = z.object({
   // One of these turns on AI import; Gemini is used if both are set
   GEMINI_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
-  AI_MODEL: z.string().optional(), // Replaces the provider's default model
+  AI_MODEL: z.string().optional(), // Replaces the default models; comma-separated, tried in order
   // LinkedIn sign-in is offered only when all three are set
   PUBLIC_API_URL: z.string().url().optional().or(z.literal('')),
   LINKEDIN_CLIENT_ID: z.string().optional(),

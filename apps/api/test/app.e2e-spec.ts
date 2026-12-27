@@ -51,6 +51,7 @@ describe('API (e2e)', () => {
   let prisma: PrismaService;
   let linkedInProfile: Record<string, unknown>;
   let aiRequests: any[];
+  let overloadedModel: string | null = null;
   let sendMail: jest.SpyInstance;
   const userIds: string[] = [];
   let ipCounter = 0;
@@ -76,7 +77,9 @@ describe('API (e2e)', () => {
       if (url.includes('linkedin.com/oauth/v2/accessToken')) return json({ access_token: 'li-token' });
       if (url.includes('api.linkedin.com/v2/userinfo')) return json(linkedInProfile);
       if (url === 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions') {
-        aiRequests.push(JSON.parse(String(init?.body)));
+        const body = JSON.parse(String(init?.body));
+        aiRequests.push(body);
+        if (body.model === overloadedModel) return new Response('{}', { status: 503 });
         const content = JSON.stringify({
           title: 'Rhodes', organization: null, opportunityType: 'SCHOLARSHIP', summary: null, location: null,
           funding: null, applicationUrl: null, alternativeDeadlines: [], eligibility: [], requiredDocuments: [],
@@ -103,6 +106,7 @@ describe('API (e2e)', () => {
 
   beforeEach(() => {
     aiRequests = [];
+    overloadedModel = null;
     sendMail.mockClear();
   });
 
@@ -360,6 +364,15 @@ describe('API (e2e)', () => {
       expect(saved.body.data.opportunity).toMatchObject({ title: 'Rhodes', source: { rawText: text } });
       // A double tap must not save it twice
       await api('post', `/extractions/${extraction.id}/confirm`, owner.token).send(dto).expect(400);
+    });
+
+    it('uses the second model when the first is overloaded', async () => {
+      overloadedModel = 'gemini-3.8-flash';
+      const { token } = await register();
+      const imp = await api('post', '/imports/text', token).send({ text: 'Apply by January 10, 2030.' }).expect(201);
+      const started = await api('post', `/imports/${imp.body.data.id}/extract`, token).expect(202);
+      expect((await waitForExtraction(started.body.data.id, token)).status).toBe('READY_FOR_REVIEW');
+      expect(aiRequests.map((r) => r.model)).toEqual(['gemini-3.8-flash', 'gemini-3.5-flash-lite']);
     });
 
     it('enforces the daily AI limit and restarts interrupted work', async () => {

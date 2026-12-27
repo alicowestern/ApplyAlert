@@ -12,7 +12,14 @@ import { buildExtractionPrompt } from '../prompts/opportunity-extraction';
 const MAX_SOURCE_CHARS = 60_000;
 
 const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/';
-const DEFAULT_MODELS = { gemini: 'gemini-3.8-flash', openai: 'gpt-6-luna' };
+/** Tried in order: popular models are often briefly overloaded, above all on free tiers. */
+const DEFAULT_MODELS = { gemini: 'gemini-3.8-flash,gemini-3.5-flash-lite', openai: 'gpt-6-luna' };
+
+/** Overloaded, rate limited or unreachable, so another model or attempt may work. */
+function isTemporary(error: unknown): boolean {
+  if (error instanceof OpenAI.APIConnectionError) return true; // Includes timeouts
+  return error instanceof OpenAI.APIError && (error.status === 429 || (error.status ?? 0) >= 500);
+}
 
 /** Works with OpenAI, and with Gemini through its OpenAI-compatible API. */
 @Injectable()
@@ -20,7 +27,7 @@ export class OpenAiExtractionProvider implements ExtractionProvider {
   private readonly logger = new Logger(OpenAiExtractionProvider.name);
   private readonly client: OpenAI | null;
   private readonly provider: 'gemini' | 'openai';
-  private readonly model: string;
+  private readonly models: string[];
 
   constructor(
     config: ConfigService,
@@ -29,11 +36,11 @@ export class OpenAiExtractionProvider implements ExtractionProvider {
     const geminiKey = config.get<string>('GEMINI_API_KEY');
     const apiKey = geminiKey || config.get<string>('OPENAI_API_KEY');
     this.provider = geminiKey ? 'gemini' : 'openai';
-    this.model = config.get<string>('AI_MODEL') || DEFAULT_MODELS[this.provider];
+    this.models = (config.get<string>('AI_MODEL') || DEFAULT_MODELS[this.provider]).split(',').map((m) => m.trim());
     this.client = apiKey
-      ? new OpenAI({ apiKey, baseURL: geminiKey ? GEMINI_BASE_URL : undefined, timeout: 60_000, maxRetries: 1 })
+      ? new OpenAI({ apiKey, baseURL: geminiKey ? GEMINI_BASE_URL : undefined, timeout: 30_000, maxRetries: 0 })
       : null;
-    this.logger.log(this.client ? `AI import uses ${this.provider} (${this.model})` : 'AI import is off: no API key is set');
+    this.logger.log(this.client ? `AI import uses ${this.provider} (${this.models.join(', then ')})` : 'AI import is off: no API key is set');
   }
 
   isConfigured(): boolean {
@@ -46,26 +53,27 @@ export class OpenAiExtractionProvider implements ExtractionProvider {
 
     const userContent = await this.buildUserContent(input);
 
-    const completion = await this.client.chat.completions.parse({
-      model: this.model,
-      messages: [
-        { role: 'system', content: buildExtractionPrompt(new Date().toISOString().slice(0, 10)) },
-        { role: 'user', content: userContent },
-      ],
-      response_format: zodResponseFormat(ExtractionResultSchema, 'extraction_result'),
-    });
-
-    const parsedResult = completion.choices[0]?.message?.parsed;
-
-    if (!parsedResult) {
-      throw new Error('The AI returned an empty or invalid structured output.');
+    let lastError: unknown;
+    for (const model of [...this.models, ...this.models]) {
+      try {
+        const completion = await this.client.chat.completions.parse({
+          model,
+          messages: [
+            { role: 'system', content: buildExtractionPrompt(new Date().toISOString().slice(0, 10)) },
+            { role: 'user', content: userContent },
+          ],
+          response_format: zodResponseFormat(ExtractionResultSchema, 'extraction_result'),
+        });
+        const result = completion.choices[0]?.message?.parsed;
+        if (!result) throw new Error('The AI returned an empty or invalid structured output.');
+        return { result: result as ExtractionResult, provider: this.provider, model };
+      } catch (error) {
+        if (!isTemporary(error)) throw error;
+        this.logger.warn(`${model} is unavailable: ${error instanceof Error ? error.message : error}`);
+        lastError = error;
+      }
     }
-
-    return {
-      result: parsedResult as ExtractionResult,
-      provider: this.provider,
-      model: this.model,
-    };
+    throw lastError;
   }
 
   private async buildUserContent(input: ExtractionInput): Promise<OpenAI.Chat.ChatCompletionContentPart[]> {
