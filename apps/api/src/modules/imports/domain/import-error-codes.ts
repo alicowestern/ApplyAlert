@@ -2,9 +2,9 @@ import type { ImportErrorCode } from '@applyalert/contracts';
 
 export const USER_SAFE_ERROR_MESSAGES: Record<ImportErrorCode, string> = {
   INVALID_URL: 'The provided URL is invalid or malformed.',
-  URL_NOT_ALLOWED: 'The provided URL cannot be accessed for security reasons.',
-  FETCH_TIMEOUT: 'Fetching the URL timed out. Please try again.',
-  FETCH_FAILED: 'Could not fetch content from the provided URL.',
+  URL_NOT_ALLOWED: 'This link points to a private address, so it cannot be opened.',
+  FETCH_TIMEOUT: 'This website took too long to answer. Please try again.',
+  FETCH_FAILED: 'We could not open this website. Check the link and try again, or copy the text from the page and paste it instead.',
   CONTENT_TOO_LARGE: 'The content exceeds the maximum allowed size limit.',
   UNSUPPORTED_CONTENT_TYPE: 'The content type returned from the URL is not supported.',
   UNSUPPORTED_FILE_TYPE: 'This file type is not supported. Please upload an image (JPEG, PNG, WebP) or PDF.',

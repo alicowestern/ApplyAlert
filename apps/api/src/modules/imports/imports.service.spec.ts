@@ -159,7 +159,7 @@ describe('ImportsService', () => {
           inputType: 'URL',
           status: 'FAILED',
           errorCode: 'URL_NOT_ALLOWED',
-          errorMessage: 'The provided URL cannot be accessed for security reasons.',
+          errorMessage: 'This link points to a private address, so it cannot be opened.',
           createdAt: new Date(),
           updatedAt: new Date(),
         });

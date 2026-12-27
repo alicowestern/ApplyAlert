@@ -138,6 +138,14 @@ describe('connection-time protection', () => {
     }
   });
 
+  it('tells a host that cannot be found from a blocked one', async () => {
+    const guard = new SsrfGuard();
+    expect(await guard.validateUrl('https://no-such-host.invalid/')).toMatchObject({ safe: false, unreachable: true });
+    const blocked = await guard.validateUrl('http://localhost/');
+    expect(blocked.safe).toBe(false);
+    expect(blocked.unreachable).toBeUndefined();
+  });
+
   it('refuses to connect when a hostname resolves to a private address', async () => {
     const server = createServer((_req, res) => res.end('internal')).listen(0);
     await once(server, 'listening');

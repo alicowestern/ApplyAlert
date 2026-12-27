@@ -18,6 +18,8 @@ import { Agent } from 'undici';
 export interface SsrfValidationResult {
   safe: boolean;
   reason?: string;
+  /** The host could not be looked up, which says nothing about its safety. */
+  unreachable?: boolean;
 }
 
 const blocked = new BlockList();
@@ -48,9 +50,25 @@ export function isPublicAddress(address: string): boolean {
   }
 }
 
+const DNS_ATTEMPTS = 3;
+const DNS_RETRY_MS = 700;
+
+/** Retries, because a short network drop looks the same as a host that does not exist. */
+function lookupWithRetry(
+  hostname: string,
+  options: Parameters<LookupFunction>[1],
+  callback: (err: NodeJS.ErrnoException | null, addresses: LookupAddress[]) => void,
+  attempt = 1,
+): void {
+  dnsLookup(hostname, { ...options, all: true }, (err, addresses) => {
+    if (!err || attempt >= DNS_ATTEMPTS) return callback(err, addresses);
+    setTimeout(() => lookupWithRetry(hostname, options, callback, attempt + 1), DNS_RETRY_MS);
+  });
+}
+
 /** Drop-in for dns.lookup that fails if any resolved address is not public. */
 export const publicOnlyLookup: LookupFunction = (hostname, options, callback) => {
-  dnsLookup(hostname, { ...options, all: true }, (err, addresses: LookupAddress[]) => {
+  lookupWithRetry(hostname, options, (err, addresses) => {
     const bad = addresses?.find(({ address }) => !isPublicAddress(address));
     if (err || bad || !addresses.length) {
       callback(err ?? new Error(`Blocked address for ${hostname}: ${bad?.address ?? 'none'}`), '', 0);
@@ -90,7 +108,10 @@ export class SsrfGuard {
     return new Promise((resolve) => {
       publicOnlyLookup(host, { all: true }, (err) => {
         if (err) this.logger.warn(`Rejected ${host}: ${err.message}`);
-        resolve(err ? { safe: false, reason: 'Host is unavailable or not public' } : { safe: true });
+        if (!err) resolve({ safe: true });
+        // Only DNS errors have a syscall; a blocked address is our own error
+        else if (err.syscall === 'getaddrinfo') resolve({ safe: false, unreachable: true, reason: 'Host not found' });
+        else resolve({ safe: false, reason: 'Host is not public' });
       });
     });
   }

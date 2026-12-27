@@ -73,6 +73,9 @@ export class UrlProcessor {
     while (redirectCount <= MAX_REDIRECTS) {
       // 1. SSRF check before every request
       const validation = await this.ssrfGuard.validateUrl(currentUrl);
+      if (validation.unreachable) {
+        throw new UrlProcessingError('FETCH_FAILED', `Could not look up the host of ${currentUrl}`);
+      }
       if (!validation.safe) {
         throw new UrlProcessingError(
           'URL_NOT_ALLOWED',
