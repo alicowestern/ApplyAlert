@@ -140,7 +140,7 @@ export interface ImageMetadata {
  * Provider-independent input for Task 6 AI extraction.
  *
  * Task 6 will transform this into the appropriate AI provider request
- * (OpenAI, Gemini, Claude, etc.).
+ * (OpenAI, Gemini, etc.).
  */
 export interface ExtractionInput {
   readonly importId: string;
