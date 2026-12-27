@@ -92,7 +92,7 @@ export function ImportProcessingScreen({
               style={styles.statusSubtitle}
             >
               {isIngesting 
-                ? 'Opening the source and picking out the text.'
+                ? 'Opening the source and picking out the text. A slow website can take up to a minute.'
                 : 'AI is looking for the deadline, who can apply, and the documents you need. This usually takes a few seconds.'}
             </Typography>
 

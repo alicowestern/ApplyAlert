@@ -25,7 +25,8 @@ export class UrlProcessingError extends Error {
   }
 }
 
-const DEFAULT_TIMEOUT_MS = 10_000;
+/** For the whole download, redirects included. Generous, because some sites and connections are slow. */
+const DEFAULT_TIMEOUT_MS = 45_000;
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024; // 5MB
 const MAX_REDIRECTS = 5;
 
@@ -66,6 +67,7 @@ export class UrlProcessor {
 
     this.logger.debug(`Processing URL: ${initialUrl}`);
 
+    const signal = AbortSignal.timeout(timeoutMs);
     let currentUrl = initialUrl.trim();
     let redirectCount = 0;
     let response: Response | null = null;
@@ -83,12 +85,12 @@ export class UrlProcessor {
         );
       }
 
-      // 2. Fetch with manual redirect handling. The timeout also covers the body.
+      // 2. Fetch with manual redirect handling. The signal also covers the body.
       try {
         response = await fetch(currentUrl, {
           method: 'GET',
           redirect: 'manual',
-          signal: AbortSignal.timeout(timeoutMs),
+          signal,
           dispatcher: this.ssrfGuard.dispatcher,
           headers: {
             'User-Agent': 'ApplyAlert-Bot/1.0 (+https://applyalert.app)',

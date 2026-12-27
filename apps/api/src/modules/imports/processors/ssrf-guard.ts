@@ -85,7 +85,10 @@ export class SsrfGuard {
   private readonly logger = new Logger(SsrfGuard.name);
 
   /** Must be used for every request to a user-supplied URL. */
-  readonly dispatcher = new Agent({ connect: { lookup: publicOnlyLookup } });
+  readonly dispatcher = new Agent({
+    // The default of 10 seconds is too short for slow connections
+    connect: { lookup: publicOnlyLookup, timeout: 30_000 },
+  });
 
   async validateUrl(urlString: string): Promise<SsrfValidationResult> {
     let parsed: URL;
