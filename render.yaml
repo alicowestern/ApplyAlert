@@ -1,0 +1,19 @@
+# Free hosting on Render. Steps: docs/deployment.md
+services:
+  - type: web
+    name: applyalert-api
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./apps/api/Dockerfile
+    dockerContext: .
+    # Not health/ready: it queries the database, which would keep Neon from sleeping
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: TRUST_PROXY_HOPS
+        value: 1
+      # Render asks for these once, when the service is created
+      - key: DATABASE_URL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

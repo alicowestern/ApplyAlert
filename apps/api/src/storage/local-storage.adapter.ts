@@ -1,10 +1,10 @@
 /**
  * Local filesystem implementation of ObjectStorage.
  *
- * Suitable for development. Files are stored under a configurable
+ * For development and single servers. Files are stored under a configurable
  * base directory with server-generated keys that prevent path traversal.
  *
- * In production, replace with S3-compatible adapter.
+ * Hosts that erase the disk on restart need S3StorageAdapter instead.
  */
 
 import * as fs from 'fs/promises';
