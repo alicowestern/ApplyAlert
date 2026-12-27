@@ -19,7 +19,7 @@ class ShareModule(private val reactContext: ReactApplicationContext) : ReactCont
 
     @ReactMethod
     fun getInitialShare(promise: Promise) {
-        val currentActivity = currentActivity
+        val currentActivity = reactContext.currentActivity
         if (currentActivity == null) {
             promise.resolve(null)
             return
@@ -54,8 +54,6 @@ class ShareModule(private val reactContext: ReactApplicationContext) : ReactCont
 
         // Copies from earlier shares are no longer needed
         File(reactContext.cacheDir, "shared_uploads").deleteRecursively()
-
-        payload.putString("sourcePackage", intent.getPackage() ?: intent.sender ?: "")
 
         if (Intent.ACTION_SEND == action) {
             if ("text/plain" == type) {
