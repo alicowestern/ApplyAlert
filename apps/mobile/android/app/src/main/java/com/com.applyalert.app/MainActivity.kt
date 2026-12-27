@@ -5,6 +5,8 @@ import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
 import com.facebook.react.defaults.DefaultReactActivityDelegate
 import android.content.Intent
+import android.os.Bundle
+import com.swmansion.rnscreens.fragment.restoration.RNScreensFragmentFactory
 
 class MainActivity : ReactActivity() {
 
@@ -20,6 +22,20 @@ class MainActivity : ReactActivity() {
    */
   override fun createReactActivityDelegate(): ReactActivityDelegate =
       DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)
+
+  override fun onCreate(savedInstanceState: Bundle?) {
+      // Android closes background apps to free memory. Without this, react-native-screens
+      // crashes when the user comes back, also from a tapped reminder.
+      supportFragmentManager.fragmentFactory = RNScreensFragmentFactory()
+      super.onCreate(savedInstanceState)
+
+      // Coming back that way repeats the intent the app was first opened with
+      val action = intent?.action
+      if (savedInstanceState != null &&
+          (action == Intent.ACTION_SEND || action == Intent.ACTION_SEND_MULTIPLE)) {
+          setIntent(Intent(Intent.ACTION_MAIN))
+      }
+  }
 
   override fun onNewIntent(intent: Intent?) {
       super.onNewIntent(intent)

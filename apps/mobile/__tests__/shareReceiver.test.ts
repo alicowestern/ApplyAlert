@@ -6,7 +6,7 @@ jest.mock('react-native', () => {
   return {
     Platform: { OS: 'android' },
     NativeModules: {
-      ShareModule: {
+      ApplyAlertShare: {
         getInitialShare: jest.fn(),
       }
     },
@@ -22,7 +22,7 @@ describe('shareReceiver', () => {
   });
 
   it('detects a single URL in TEXT payload', async () => {
-    const { ShareModule } = NativeModules;
+    const ShareModule = NativeModules.ApplyAlertShare;
     (ShareModule.getInitialShare as jest.Mock).mockResolvedValue({
       type: 'TEXT',
       text: 'https://example.com/internship',
@@ -39,7 +39,7 @@ describe('shareReceiver', () => {
   });
 
   it('keeps TEXT payload if it has more than just a URL', async () => {
-    const { ShareModule } = NativeModules;
+    const ShareModule = NativeModules.ApplyAlertShare;
     (ShareModule.getInitialShare as jest.Mock).mockResolvedValue({
       type: 'TEXT',
       text: 'Check this out: https://example.com/internship',
@@ -55,7 +55,7 @@ describe('shareReceiver', () => {
   });
 
   it('returns IMAGE payload unchanged', async () => {
-    const { ShareModule } = NativeModules;
+    const ShareModule = NativeModules.ApplyAlertShare;
     (ShareModule.getInitialShare as jest.Mock).mockResolvedValue({
       type: 'IMAGE',
       files: [{ uri: 'file://something.jpg', mimeType: 'image/jpeg' }]

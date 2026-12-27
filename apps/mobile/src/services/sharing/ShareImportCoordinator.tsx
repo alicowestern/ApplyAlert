@@ -11,6 +11,8 @@ export function ShareImportCoordinator() {
       navigation.navigate('AddOpportunity', {
         screen: 'SharePreview',
         params: { sharedContent: content },
+        // Keeps the Add screen underneath, so saving or cancelling returns to it
+        initial: false,
       });
     };
 

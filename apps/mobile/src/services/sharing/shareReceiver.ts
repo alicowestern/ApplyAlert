@@ -1,7 +1,8 @@
 import { NativeModules, NativeEventEmitter, Platform } from 'react-native';
 import type { SharedContent, ShareReceiver as IShareReceiver } from './types';
 
-const { ShareModule } = NativeModules;
+// Not "ShareModule": React Native has a built-in module with that name
+const ShareModule = NativeModules.ApplyAlertShare;
 const shareEmitter = new NativeEventEmitter(ShareModule);
 
 export const ShareReceiver: IShareReceiver = {

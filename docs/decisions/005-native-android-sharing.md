@@ -10,7 +10,7 @@ We evaluated using a third-party React Native library (such as `react-native-sha
 - Force the app into broad storage permissions (`MANAGE_EXTERNAL_STORAGE`).
 
 ## Decision
-We decided to implement the share receiving logic natively in Kotlin, exposing a minimal `ShareModule` to React Native.
+We decided to implement the share receiving logic natively in Kotlin, exposing a minimal `ShareModule` to React Native under the name `ApplyAlertShare` (React Native already has a built-in `ShareModule`).
 
 1. **Native Intent Handling**: `MainActivity` registers for `ACTION_SEND` and `ACTION_SEND_MULTIPLE`.
 2. **Lifecycle Management**: The native code differentiates between cold starts (intent read during launch) and warm starts (`onNewIntent`), maintaining a flag to avoid duplicate processing.

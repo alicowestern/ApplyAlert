@@ -4,17 +4,27 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.facebook.react.bridge.*
+import com.facebook.react.module.annotations.ReactModule
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 
+// React Native has its own module called "ShareModule", so this one needs another name.
+// MainActivity finds it by class, which only works with this annotation.
+@ReactModule(name = ShareModule.NAME)
 class ShareModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
-    private var initialIntentProcessed = false
+    companion object {
+        const val NAME = "ApplyAlertShare"
+    }
+
+    // The share already given to JavaScript, so it is never delivered twice
+    @Volatile private var deliveredIntent: Intent? = null
+    @Volatile private var listenerCount = 0
 
     override fun getName(): String {
-        return "ShareModule"
+        return NAME
     }
 
     @ReactMethod
@@ -26,8 +36,8 @@ class ShareModule(private val reactContext: ReactApplicationContext) : ReactCont
         }
 
         val intent = currentActivity.intent
-        if (intent != null && isShareIntent(intent) && !initialIntentProcessed) {
-            initialIntentProcessed = true
+        if (intent != null && isShareIntent(intent) && intent !== deliveredIntent) {
+            deliveredIntent = intent
             val payload = extractPayload(intent)
             promise.resolve(payload)
         } else {
@@ -35,14 +45,29 @@ class ShareModule(private val reactContext: ReactApplicationContext) : ReactCont
         }
     }
 
+    // NativeEventEmitter calls these two
+    @ReactMethod
+    fun addListener(eventName: String) {
+        listenerCount += 1
+    }
+
+    @ReactMethod
+    fun removeListeners(count: Double) {
+        listenerCount = maxOf(0, listenerCount - count.toInt())
+    }
+
     fun handleIntent(intent: Intent) {
-        if (isShareIntent(intent)) {
+        // With nobody listening (signed out), the share waits for getInitialShare
+        if (isShareIntent(intent) && listenerCount > 0) {
+            deliveredIntent = intent
             val payload = extractPayload(intent)
             sendEvent("onShareReceived", payload)
         }
     }
 
     private fun isShareIntent(intent: Intent): Boolean {
+        // Reopening from the recent apps list repeats the old share
+        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false
         val action = intent.action
         return Intent.ACTION_SEND == action || Intent.ACTION_SEND_MULTIPLE == action
     }

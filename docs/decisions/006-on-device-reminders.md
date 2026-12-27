@@ -15,7 +15,7 @@ Reminder rows were generated on the server, but the server doesn't know the user
 - `planReminders` (`apps/mobile/src/domain/reminder-plan.ts`) derives all reminders from the opportunities stored on the phone.
 - After every change, `NotificationScheduler` makes the phone's scheduled notifications match that plan.
 - Notifee is no longer maintained; we use its maintained fork, `react-native-notify-kit`.
-- We use inexact alarms, which need no special permission and may be a few minutes late.
+- We use inexact alarms, which need no special permission and may arrive up to an hour late.
 
 ## Consequences
 

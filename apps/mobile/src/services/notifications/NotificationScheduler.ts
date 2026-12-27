@@ -3,7 +3,7 @@
  *
  * Android's AlarmManager (via the library) fires them without the app running,
  * offline, and after a reboot. Inexact alarms avoid the special exact-alarm
- * permission; a reminder may arrive a few minutes late.
+ * permission; Android may deliver up to an hour late.
  */
 
 import notifee, {

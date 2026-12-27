@@ -28,6 +28,7 @@ import { EditOpportunityScreen } from '../../features/opportunity/screens/EditOp
 import { ReminderSettingsScreen } from '../../features/settings/screens/ReminderSettingsScreen';
 import { DeleteAccountScreen } from '../../features/settings/screens/DeleteAccountScreen';
 import { ReminderCoordinator } from '../../services/notifications/ReminderCoordinator';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShareImportCoordinator } from '../../services/sharing/ShareImportCoordinator';
 
 import type { RootTabParamList, HomeStackParamList, AddStackParamList, ApplicationsStackParamList, SettingsStackParamList } from './types';
@@ -97,6 +98,8 @@ function SettingsStackNavigator() {
 
 export function RootNavigator() {
   const theme = useAppTheme();
+  // The phone's gesture bar or buttons are drawn over the bottom of the app
+  const { bottom } = useSafeAreaInsets();
 
   return (
     <>
@@ -109,8 +112,8 @@ export function RootNavigator() {
           backgroundColor: theme.colors.surfaceElevated,
           borderTopColor: theme.colors.border,
           borderTopWidth: StyleSheet.hairlineWidth,
-          paddingBottom: 4,
-          height: 56,
+          paddingBottom: 4 + bottom,
+          height: 56 + bottom,
         },
         tabBarLabelStyle: {
           fontSize: theme.typography.fontSize.xs,
