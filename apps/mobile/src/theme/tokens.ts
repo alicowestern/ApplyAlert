@@ -47,13 +47,33 @@ export const colors = {
   // Deadline semantic background and text colors
   deadline: {
     overdue: { bg: '#FDECEA', text: '#C62828' }, // Error light
-    today: { bg: '#FEF0D9', text: '#FF6F00' }, // High urgency
-    urgent: { bg: '#FEF0D9', text: '#FF8F00' },
-    soon: { bg: '#FFF8E1', text: '#F9A825' }, // Warning light
+    today: { bg: '#FDECEA', text: '#C62828' },
+    urgent: { bg: '#FDECEA', text: '#C62828' },
+    soon: { bg: '#FFEDD5', text: '#9A3412' }, // Orange
     upcoming: { bg: '#E6F7F5', text: '#0A7A6A' }, // Primary light
     rolling: { bg: '#F1F4F6', text: '#4A5568' }, // Neutral
     ambiguous: { bg: '#E3F2FD', text: '#1565C0' }, // Info light
     closed: { bg: '#E4E8EC', text: '#6B7685' },
+  },
+
+  // Large countdown card; dark enough for white text
+  countdown: {
+    urgent: '#C62828',
+    soon: '#C2410C',
+  },
+
+  // Icon tile per opportunity type
+  opportunityType: {
+    SCHOLARSHIP: { bg: '#E6F7F5', text: '#0A7A6A' },
+    INTERNSHIP: { bg: '#E3F2FD', text: '#1565C0' },
+    FELLOWSHIP: { bg: '#EDE9FE', text: '#6D28D9' },
+    JOB: { bg: '#E3F2FD', text: '#1565C0' },
+    GRANT: { bg: '#FEF3C7', text: '#92400E' },
+    CONFERENCE: { bg: '#FCE7F3', text: '#BE185D' },
+    HACKATHON: { bg: '#E0E7FF', text: '#4338CA' },
+    COMPETITION: { bg: '#FFEDD5', text: '#9A3412' },
+    EXCHANGE: { bg: '#E0F2FE', text: '#0369A1' },
+    OTHER: { bg: '#F1F4F6', text: '#4A5568' },
   },
 
   // Neutral â€” Cool grays
@@ -138,7 +158,7 @@ export const typography = {
 
   // Font sizes
   fontSize: {
-    xs: 11,
+    xs: 12,
     sm: 13,
     md: 15,
     lg: 17,

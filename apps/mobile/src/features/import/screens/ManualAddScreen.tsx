@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { StyleSheet, View, TextInput, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { ScreenContainer } from '../../../components/ScreenContainer';
+import { Button } from '../../../components/Button';
+import { DateField } from '../../../components/DateField';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useCreateOpportunity } from '../../../data/hooks/useOpportunityMutations';
@@ -175,32 +177,16 @@ export function ManualAddScreen({ navigation }: AddStackScreenProps<'ManualAdd'>
           </View>
 
           <View style={styles.inputGroup}>
-            <Typography variant="label">Deadline Date</Typography>
-            <TextInput
-              style={[
-                styles.input, 
-                { borderColor: errors.date ? theme.colors.error : theme.colors.border, color: theme.colors.textPrimary }
-              ]}
-              placeholder="YYYY-MM-DD"
-              placeholderTextColor={theme.colors.textTertiary}
-              value={date}
-              onChangeText={setDate}
-            />
+            <Typography variant="label">Deadline</Typography>
+            <DateField testID="deadline-date" value={date} onChange={setDate} />
             {errors.date && <Typography variant="caption" color={theme.colors.error}>{errors.date}</Typography>}
           </View>
 
-          <TouchableOpacity 
-            style={[
-              styles.saveButton, 
-              { backgroundColor: createOpportunity.isPending ? theme.colors.neutral[300] : theme.colors.primary[500] }
-            ]}
+          <Button
+            title={createOpportunity.isPending ? 'Saving…' : 'Save Opportunity'}
             onPress={handleSave}
             disabled={createOpportunity.isPending}
-          >
-            <Typography variant="label" color={theme.colors.textInverse}>
-              {createOpportunity.isPending ? 'Saving...' : 'Save Opportunity'}
-            </Typography>
-          </TouchableOpacity>
+          />
         </View>
       </ScrollView>
     </ScreenContainer>
@@ -233,12 +219,6 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     fontSize: 15,
-  },
-  saveButton: {
-    padding: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 16,
   },
   injectButton: {
     marginTop: 12,

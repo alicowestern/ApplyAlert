@@ -4,10 +4,11 @@ import { Typography } from './Typography';
 import { useAppTheme } from '../hooks/useAppTheme';
 import { DeadlineBadge } from './DeadlineBadge';
 import { StatusBadge } from './StatusBadge';
+import { TypeIcon } from './TypeIcon';
 import type { Opportunity } from '@applyalert/contracts';
 import { classifyDeadline } from '../domain/deadline-classification';
-import { daysRemaining } from '../domain/deadline-utils';
-import { Briefcase, Building2 } from 'lucide-react-native';
+import { daysRemaining, deadlineDateLabel } from '../domain/deadline-utils';
+import { typeLabel } from '../domain/opportunity-type';
 
 interface OpportunityCardProps {
   opportunity: Opportunity;
@@ -16,12 +17,15 @@ interface OpportunityCardProps {
 
 export function OpportunityCard({ opportunity, onPress }: OpportunityCardProps) {
   const theme = useAppTheme();
-  
+
   const urgency = classifyDeadline(opportunity.deadline);
   const days = daysRemaining(opportunity.deadline);
+  const showDeadline = opportunity.status !== 'APPLIED' && opportunity.status !== 'ARCHIVED';
+  const details = [typeLabel(opportunity.opportunityType), deadlineDateLabel(opportunity.deadline)];
 
   return (
     <TouchableOpacity
+      accessibilityRole="button"
       activeOpacity={0.7}
       onPress={onPress}
       style={[
@@ -29,41 +33,26 @@ export function OpportunityCard({ opportunity, onPress }: OpportunityCardProps) 
         {
           backgroundColor: theme.colors.surfaceElevated,
           borderColor: theme.colors.border,
-          borderRadius: theme.radius.md,
+          borderRadius: theme.radius.lg,
           ...theme.shadows.sm,
         },
       ]}
     >
-      <View style={styles.headerRow}>
-        <Typography variant="heading3" style={styles.title} numberOfLines={2}>
-          {opportunity.title}
-        </Typography>
-        
-        {opportunity.status !== 'APPLIED' && opportunity.status !== 'ARCHIVED' && (
-          <DeadlineBadge urgency={urgency} daysRemaining={days} />
-        )}
-      </View>
-
-      <View style={styles.metadataRow}>
+      <TypeIcon type={opportunity.opportunityType} />
+      <View style={styles.content}>
+        <Typography variant="subtitle" numberOfLines={2}>{opportunity.title}</Typography>
         {opportunity.organization && (
-          <View style={styles.metadataItem}>
-            <Building2 size={14} color={theme.colors.textTertiary} style={styles.icon} />
-            <Typography variant="caption" color={theme.colors.textSecondary} numberOfLines={1}>
-              {opportunity.organization}
-            </Typography>
-          </View>
-        )}
-        
-        <View style={styles.metadataItem}>
-          <Briefcase size={14} color={theme.colors.textTertiary} style={styles.icon} />
-          <Typography variant="caption" color={theme.colors.textSecondary} numberOfLines={1}>
-            {opportunity.opportunityType}
+          <Typography variant="bodySmall" color={theme.colors.textSecondary} numberOfLines={1}>
+            {opportunity.organization}
           </Typography>
+        )}
+        <Typography variant="bodySmall" color={theme.colors.textSecondary} numberOfLines={1}>
+          {details.filter(Boolean).join('  ·  ')}
+        </Typography>
+        <View style={styles.badges}>
+          {showDeadline && <DeadlineBadge urgency={urgency} daysRemaining={days} />}
+          {opportunity.status !== 'SAVED' && <StatusBadge status={opportunity.status} />}
         </View>
-      </View>
-
-      <View style={styles.footerRow}>
-        <StatusBadge status={opportunity.status} />
       </View>
     </TouchableOpacity>
   );
@@ -71,40 +60,20 @@ export function OpportunityCard({ opportunity, onPress }: OpportunityCardProps) 
 
 const styles = StyleSheet.create({
   container: {
+    flexDirection: 'row',
+    gap: 12,
     padding: 16,
     borderWidth: 1,
     marginBottom: 12,
   },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: 12,
-    marginBottom: 8,
-  },
-  title: {
+  content: {
     flex: 1,
-    lineHeight: 24,
+    gap: 2,
   },
-  metadataRow: {
+  badges: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: 16,
-    marginBottom: 16,
-  },
-  metadataItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexShrink: 1,
-  },
-  icon: {
-    marginRight: 6,
-  },
-  footerRow: {
-    flexDirection: 'row',
-    justifyContent: 'flex-start',
-    borderTopWidth: 1,
-    borderTopColor: '#E4E8EC',
-    paddingTop: 12,
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 8,
   },
 });

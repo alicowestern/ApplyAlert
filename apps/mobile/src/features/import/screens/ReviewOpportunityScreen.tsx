@@ -1,14 +1,16 @@
 import React, { useState } from 'react';
 import { StyleSheet, View, TextInput, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { ScreenContainer } from '../../../components/ScreenContainer';
+import { Button } from '../../../components/Button';
+import { DateField } from '../../../components/DateField';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useConfirmExtraction } from '../../../data/hooks/useExtractionHooks';
-import { parseLocalDate, zonedTimeToUtc } from '../../../domain/deadline-utils';
+import { daysUntil, formatLocalDate, parseLocalDate, zonedTimeToUtc } from '../../../domain/deadline-utils';
 import { confidenceLabel, summaryWithChecklists, warningMessages } from '../../../domain/extraction-review';
 import type { DeadlineKind } from '@applyalert/contracts';
 import type { AddStackScreenProps } from '../../../app/navigation/types';
-import { AlertTriangle, ChevronLeft, Sparkles } from 'lucide-react-native';
+import { AlertTriangle, Check, ChevronLeft, Sparkles } from 'lucide-react-native';
 
 export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenProps<'ReviewOpportunity'>) {
   const { extractionId, result, warnings, confidenceLevel } = route.params;
@@ -31,7 +33,7 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
 
     const localDate = date.trim();
     if (localDate && !parseLocalDate(localDate)) {
-      Alert.alert('Check the deadline', 'Enter the date as YYYY-MM-DD, for example 2027-01-31.');
+      Alert.alert('Check the deadline', 'Choose the date from the calendar.');
       return;
     }
 
@@ -95,7 +97,7 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
         </TouchableOpacity>
 
         <View style={styles.header}>
-          <Typography variant="heading1">Review Details</Typography>
+          <Typography variant="heading1">Check the details</Typography>
           <View style={[styles.banner, { backgroundColor: theme.colors.primary[50], borderColor: theme.colors.primary[100] }]}>
             <Sparkles size={18} color={theme.colors.primary[600]} />
             <View style={styles.flex}>
@@ -114,6 +116,45 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
         </View>
 
         <View style={styles.form}>
+          <View style={[styles.deadlineCard, { backgroundColor: theme.colors.primary[50], borderRadius: theme.radius.lg }]}>
+            <Typography variant="label" color={theme.colors.primary[700]}>Deadline</Typography>
+            {date !== '' && <Typography variant="heading2">{timeLeft(date)}</Typography>}
+            <DateField testID="review-date" value={date} onChange={setDate} />
+            {deadline?.time && date === deadline.date && (
+              <Typography variant="bodySmall" color={theme.colors.textSecondary}>
+                {`At ${deadline.time.slice(0, 5)}${deadline.timezone ? ` (${deadline.timezone})` : ''}`}
+              </Typography>
+            )}
+            {candidates.length > 1 && candidates.map((candidate, index) => {
+              const selected = candidate === deadline;
+              return (
+                <TouchableOpacity
+                  key={index}
+                  accessibilityRole="radio"
+                  accessibilityState={{ selected }}
+                  style={[styles.option, { borderColor: selected ? theme.colors.primary[500] : theme.colors.border, backgroundColor: theme.colors.background }]}
+                  onPress={() => {
+                    setDeadline(candidate);
+                    setDate(candidate.date ?? '');
+                  }}
+                >
+                  <Typography variant="label" color={selected ? theme.colors.primary[700] : theme.colors.textPrimary}>
+                    {candidate.date ? formatLocalDate(candidate.date) : 'No fixed date'}
+                  </Typography>
+                  <Typography variant="bodySmall" color={theme.colors.textSecondary} style={styles.flex}>
+                    {candidate.label ?? (index === 0 ? 'Main deadline' : 'Other date')}
+                  </Typography>
+                </TouchableOpacity>
+              );
+            })}
+            {deadline?.evidence && (
+              <View style={[styles.quote, { borderLeftColor: theme.colors.primary[500] }]}>
+                <Typography variant="caption" color={theme.colors.textSecondary}>Found in the source</Typography>
+                <Typography variant="body">{`“${deadline.evidence}”`}</Typography>
+              </View>
+            )}
+          </View>
+
           <View style={styles.inputGroup}>
             <Typography variant="label">Title *</Typography>
             <TextInput
@@ -123,6 +164,8 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
               ]}
               value={title}
               onChangeText={setTitle}
+              multiline
+              submitBehavior="blurAndSubmit"
             />
           </View>
 
@@ -139,7 +182,7 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
           </View>
 
           <View style={styles.inputGroup}>
-            <Typography variant="label">Application URL</Typography>
+            <Typography variant="label">Where to apply</Typography>
             <TextInput
               style={[
                 styles.input, 
@@ -152,70 +195,29 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
             />
           </View>
 
-          <View style={styles.inputGroup}>
-            <Typography variant="label">Deadline (YYYY-MM-DD)</Typography>
-            <TextInput
-              testID="review-date"
-              style={[styles.input, { borderColor: theme.colors.border, color: theme.colors.textPrimary }]}
-              value={date}
-              onChangeText={setDate}
-              placeholder="No deadline"
-              placeholderTextColor={theme.colors.textTertiary}
-            />
-            {deadline?.time && date === deadline.date && (
-              <Typography variant="bodySmall" color={theme.colors.textSecondary}>
-                {`At ${deadline.time.slice(0, 5)}${deadline.timezone ? ` (${deadline.timezone})` : ''}`}
-              </Typography>
-            )}
-            {candidates.length > 1 && candidates.map((candidate, index) => {
-              const selected = candidate === deadline;
-              return (
-                <TouchableOpacity
-                  key={index}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  style={[styles.option, { borderColor: selected ? theme.colors.primary[500] : theme.colors.border }]}
-                  onPress={() => {
-                    setDeadline(candidate);
-                    setDate(candidate.date ?? '');
-                  }}
-                >
-                  <Typography variant="label" color={selected ? theme.colors.primary[700] : theme.colors.textPrimary}>
-                    {candidate.date ?? 'No fixed date'}
-                  </Typography>
-                  <Typography variant="bodySmall" color={theme.colors.textSecondary} style={styles.flex}>
-                    {candidate.label ?? (index === 0 ? 'Main deadline' : 'Other date')}
-                  </Typography>
-                </TouchableOpacity>
-              );
-            })}
-            {deadline?.evidence && (
-              <View style={[styles.quote, { borderLeftColor: theme.colors.primary[500] }]}>
-                <Typography variant="caption" color={theme.colors.textSecondary}>Found in the source</Typography>
-                <Typography variant="body">{`“${deadline.evidence}”`}</Typography>
-              </View>
-            )}
-          </View>
-
           <Checklist title="Documents to prepare" items={result.requiredDocuments} />
           <Checklist title="Who can apply" items={result.eligibility} />
-
-          <TouchableOpacity 
-            style={[
-              styles.saveButton, 
-              { backgroundColor: confirmExtraction.isPending ? theme.colors.neutral[300] : theme.colors.primary[500] }
-            ]}
-            onPress={handleSave}
-            disabled={confirmExtraction.isPending}
-          >
-            <Typography variant="label" color={theme.colors.textInverse}>
-              {confirmExtraction.isPending ? 'Saving...' : 'Confirm & Save'}
-            </Typography>
-          </TouchableOpacity>
         </View>
       </ScrollView>
+      <View style={[styles.footer, { borderTopColor: theme.colors.border }]}>
+        <Button
+          testID="review-save"
+          title={confirmExtraction.isPending ? 'Saving…' : date ? 'Save and remind me' : 'Save'}
+          Icon={Check}
+          onPress={handleSave}
+          disabled={confirmExtraction.isPending}
+        />
+      </View>
     </ScreenContainer>
   );
+}
+
+function timeLeft(date: string): string {
+  const days = daysUntil(date);
+  if (days === null) return 'Choose the right date';
+  if (days < 0) return 'This date has passed';
+  if (days === 0) return 'Due today';
+  return days === 1 ? '1 day left' : `${days} days left`;
 }
 
 function Checklist({ title, items }: { title: string; items: readonly string[] }) {
@@ -230,7 +232,7 @@ function Checklist({ title, items }: { title: string; items: readonly string[] }
 
 const styles = StyleSheet.create({
   scrollContent: {
-    paddingBottom: 40,
+    paddingBottom: 24,
     paddingTop: 16,
   },
   backButton: {
@@ -241,7 +243,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   header: {
-    marginBottom: 32,
+    marginBottom: 20,
   },
   banner: {
     flexDirection: 'row',
@@ -283,10 +285,12 @@ const styles = StyleSheet.create({
     padding: 12,
     fontSize: 15,
   },
-  saveButton: {
+  deadlineCard: {
     padding: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 16,
+    gap: 10,
+  },
+  footer: {
+    paddingVertical: 12,
+    borderTopWidth: 1,
   },
 });

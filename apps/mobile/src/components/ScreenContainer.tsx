@@ -5,9 +5,10 @@
  * and background color.
  */
 
-import React from 'react';
+import React, { useContext } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { BottomTabBarHeightContext } from '@react-navigation/bottom-tabs';
 import { useAppTheme } from '../hooks/useAppTheme';
 
 interface ScreenContainerProps {
@@ -20,10 +21,13 @@ interface ScreenContainerProps {
 
 export function ScreenContainer({ children, noPadding = false, testID }: ScreenContainerProps) {
   const theme = useAppTheme();
+  // The tab bar already keeps clear of the phone's own bottom bar
+  const aboveTabBar = useContext(BottomTabBarHeightContext) !== undefined;
 
   return (
     <SafeAreaView
       testID={testID}
+      edges={aboveTabBar ? ['top', 'left', 'right'] : undefined}
       style={[
         styles.container,
         { backgroundColor: theme.colors.background },

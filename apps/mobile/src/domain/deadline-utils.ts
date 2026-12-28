@@ -57,6 +57,27 @@ export function parseLocalDate(iso: string): Date | null {
   return date;
 }
 
+/** Calendar days from today to a YYYY-MM-DD date; negative once it has passed. */
+export function daysUntil(iso: string, now: Date = new Date()): number | null {
+  const today = parseLocalDate(getLocalToday(now));
+  const date = parseLocalDate(iso);
+  if (!today || !date) return null;
+  // Rounded because days with a clock change are not exactly 24 hours
+  return Math.round((date.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
+}
+
+/** "2027-02-15" as the user would write it, for example "15 Feb 2027". */
+export function formatLocalDate(iso: string): string {
+  const date = parseLocalDate(iso);
+  return date ? date.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : iso;
+}
+
+/** The deadline's date for display, or null when it has none. */
+export function deadlineDateLabel(deadline: Deadline): string | null {
+  const iso = deadline.localDate ?? (deadline.utcInstant && getLocalToday(new Date(deadline.utcInstant)));
+  return iso ? formatLocalDate(iso) : null;
+}
+
 /**
  * Convert a wall-clock time in an IANA timezone to a UTC instant.
  * Returns null when the timezone or date isn't recognized.
@@ -143,12 +164,7 @@ export function isToday(deadline: Deadline, now: Date = new Date()): boolean {
 export function daysRemainingDateOnly(deadline: Deadline, now: Date = new Date()): number | null {
   if (deadline.kind !== 'DATE_ONLY' || !deadline.localDate) return null;
 
-  const todayDate = parseLocalDate(getLocalToday(now));
-  const deadlineDate = parseLocalDate(deadline.localDate);
-  if (!todayDate || !deadlineDate) return null;
-
-  const diffMs = deadlineDate.getTime() - todayDate.getTime();
-  return Math.round(diffMs / (1000 * 60 * 60 * 24));
+  return daysUntil(deadline.localDate, now);
 }
 
 /**
@@ -175,11 +191,7 @@ export function daysRemaining(deadline: Deadline, now: Date = new Date()): numbe
   }
 
   if (deadline.kind === 'EXACT_INSTANT' && deadline.localDate) {
-    const todayDate = parseLocalDate(getLocalToday(now));
-    const deadlineDate = parseLocalDate(deadline.localDate);
-    if (!todayDate || !deadlineDate) return null;
-    const diffMs = deadlineDate.getTime() - todayDate.getTime();
-    return Math.round(diffMs / (1000 * 60 * 60 * 24));
+    return daysUntil(deadline.localDate, now);
   }
 
   return null;

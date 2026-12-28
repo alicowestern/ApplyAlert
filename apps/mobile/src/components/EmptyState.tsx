@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, StyleSheet } from 'react-native';
+import { Button } from './Button';
 import { Typography } from './Typography';
 import { useAppTheme } from '../hooks/useAppTheme';
 import { Inbox } from 'lucide-react-native';
@@ -9,9 +10,10 @@ interface EmptyStateProps {
   title: string;
   description: string;
   IconComponent?: LucideIcon;
+  action?: { title: string; onPress: () => void };
 }
 
-export function EmptyState({ title, description, IconComponent = Inbox }: EmptyStateProps) {
+export function EmptyState({ title, description, IconComponent = Inbox, action }: EmptyStateProps) {
   const theme = useAppTheme();
 
   return (
@@ -34,6 +36,11 @@ export function EmptyState({ title, description, IconComponent = Inbox }: EmptyS
       <Typography variant="body" color={theme.colors.textSecondary} align="center">
         {description}
       </Typography>
+      {action && (
+        <View style={styles.action}>
+          <Button title={action.title} onPress={action.onPress} />
+        </View>
+      )}
     </View>
   );
 }
@@ -50,5 +57,8 @@ const styles = StyleSheet.create({
   },
   title: {
     marginBottom: 8,
+  },
+  action: {
+    marginTop: 24,
   },
 });

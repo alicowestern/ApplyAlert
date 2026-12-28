@@ -14,6 +14,8 @@ type TypographyVariant =
   | 'heading1'
   | 'heading2'
   | 'heading3'
+  | 'subtitle'
+  | 'button'
   | 'body'
   | 'bodySmall'
   | 'caption'
@@ -85,6 +87,18 @@ function getVariantStyles(
       return {
         fontSize: t.fontSize.xl,
         lineHeight: t.lineHeight.xl,
+        fontWeight: t.fontWeight.semiBold,
+      };
+    case 'subtitle':
+      return {
+        fontSize: t.fontSize.lg,
+        lineHeight: t.lineHeight.lg,
+        fontWeight: t.fontWeight.semiBold,
+      };
+    case 'button':
+      return {
+        fontSize: t.fontSize.md,
+        lineHeight: t.lineHeight.md,
         fontWeight: t.fontWeight.semiBold,
       };
     case 'body':

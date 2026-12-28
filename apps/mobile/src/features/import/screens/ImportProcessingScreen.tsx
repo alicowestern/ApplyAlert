@@ -14,6 +14,7 @@ import { useExtraction, useTriggerExtraction } from '../../../data/hooks/useExtr
 import type { AddStackScreenProps } from '../../../app/navigation/types';
 import {
   AlertTriangle,
+  Check,
   XCircle,
   RefreshCw,
   Slash,
@@ -90,12 +91,11 @@ export function ImportProcessingScreen({
               { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.border },
             ]}
           >
-            <View style={styles.spinnerContainer}>
-              <ActivityIndicator size="large" color={theme.colors.primary[500]} />
+            <View style={styles.steps}>
+              <Step title="Reading your content" state={isIngesting ? 'active' : 'done'} />
+              <Step title="Finding the deadline" state={isIngesting ? 'waiting' : 'active'} />
+              <Step title="Ready for you to check" state="waiting" />
             </View>
-            <Typography variant="heading3" style={styles.statusTitle}>
-              {isIngesting ? 'Reading your content…' : 'Finding the deadline…'}
-            </Typography>
             <Typography
               variant="bodySmall"
               color={theme.colors.textSecondary}
@@ -216,6 +216,21 @@ export function ImportProcessingScreen({
   );
 }
 
+function Step({ title, state }: { title: string; state: 'done' | 'active' | 'waiting' }) {
+  const theme = useAppTheme();
+  return (
+    <View style={styles.step} accessible accessibilityLabel={title} accessibilityState={{ busy: state === 'active' }}>
+      <View style={[styles.stepIcon, { backgroundColor: state === 'done' ? theme.colors.primary[600] : theme.colors.neutral[100] }]}>
+        {state === 'done' && <Check size={16} color={theme.colors.textInverse} />}
+        {state === 'active' && <ActivityIndicator size="small" color={theme.colors.primary[600]} />}
+      </View>
+      <Typography variant="subtitle" color={state === 'waiting' ? theme.colors.textSecondary : theme.colors.textPrimary}>
+        {title}
+      </Typography>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   scrollContent: {
     paddingVertical: 16,
@@ -231,8 +246,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginVertical: 8,
   },
-  spinnerContainer: {
-    padding: 24,
+  steps: {
+    alignSelf: 'stretch',
+    gap: 16,
+    marginBottom: 20,
+  },
+  step: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  stepIcon: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   iconCircle: {
     width: 64,

@@ -10,7 +10,8 @@ import { useUpdateOpportunityStatus, useDeleteOpportunity } from '../../../data/
 import { classifyDeadline } from '../../../domain/deadline-classification';
 import { planReminders } from '../../../domain/reminder-plan';
 import { useReminderStore } from '../../../data/reminders/reminderStore';
-import { daysRemaining } from '../../../domain/deadline-utils';
+import { daysRemaining, formatLocalDate } from '../../../domain/deadline-utils';
+import { typeLabel } from '../../../domain/opportunity-type';
 import type { ApplicationStatus } from '@applyalert/contracts';
 import type { HomeStackScreenProps, ApplicationsStackScreenProps } from '../../../app/navigation/types';
 import { ChevronLeft, ExternalLink, Link as LinkIcon, Trash2, Edit3, Briefcase, Building2, Clock, CheckCircle2, Archive } from 'lucide-react-native';
@@ -147,7 +148,7 @@ export function OpportunityDetailScreen({ route, navigation }: Props) {
             <View style={styles.metadataItem}>
               <Briefcase size={16} color={theme.colors.textSecondary} style={styles.icon} />
               <Typography variant="body" color={theme.colors.textSecondary}>
-                {opportunity.opportunityType}
+                {typeLabel(opportunity.opportunityType)}
               </Typography>
             </View>
           </View>
@@ -174,7 +175,7 @@ export function OpportunityDetailScreen({ route, navigation }: Props) {
                 <DeadlineBadge urgency={urgency} daysRemaining={days} />
                 {opportunity.deadline.localDate && (
                   <Typography variant="body" color={theme.colors.textSecondary} style={styles.deadlineDateText}>
-                    {opportunity.deadline.localDate} {opportunity.deadline.localTime || ''}
+                    {formatLocalDate(opportunity.deadline.localDate)}{opportunity.deadline.localTime ? `, ${opportunity.deadline.localTime.slice(0, 5)}` : ''}
                   </Typography>
                 )}
               </View>

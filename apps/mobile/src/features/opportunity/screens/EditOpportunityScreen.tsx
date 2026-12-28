@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { StyleSheet, View, TextInput, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
 import { ScreenContainer } from '../../../components/ScreenContainer';
+import { Button } from '../../../components/Button';
+import { DateField } from '../../../components/DateField';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useOpportunity } from '../../../data/hooks/useOpportunityQueries';
@@ -169,15 +171,8 @@ export function EditOpportunityScreen({ route, navigation }: Props) {
           </View>
 
           <View style={styles.inputGroup}>
-            <Typography variant="label">Deadline Date (YYYY-MM-DD)</Typography>
-            <TextInput
-              style={[
-                styles.input, 
-                { borderColor: errors.date ? theme.colors.error : theme.colors.border, color: theme.colors.textPrimary }
-              ]}
-              value={date}
-              onChangeText={setDate}
-            />
+            <Typography variant="label">Deadline</Typography>
+            <DateField testID="deadline-date" value={date} onChange={setDate} />
             {errors.date && <Typography variant="caption" color={theme.colors.error}>{errors.date}</Typography>}
           </View>
           
@@ -206,18 +201,11 @@ export function EditOpportunityScreen({ route, navigation }: Props) {
             />
           </View>
 
-          <TouchableOpacity 
-            style={[
-              styles.saveButton, 
-              { backgroundColor: updateOpportunity.isPending ? theme.colors.neutral[300] : theme.colors.primary[500] }
-            ]}
+          <Button
+            title={updateOpportunity.isPending ? 'Saving…' : 'Save Changes'}
             onPress={handleSave}
             disabled={updateOpportunity.isPending}
-          >
-            <Typography variant="label" color={theme.colors.textInverse}>
-              {updateOpportunity.isPending ? 'Saving...' : 'Save Changes'}
-            </Typography>
-          </TouchableOpacity>
+          />
         </View>
       </ScrollView>
     </ScreenContainer>
@@ -255,11 +243,5 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     padding: 12,
     fontSize: 15,
-  },
-  saveButton: {
-    padding: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginTop: 16,
   },
 });

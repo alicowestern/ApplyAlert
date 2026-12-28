@@ -1,8 +1,9 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, within } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { greeting, HomeScreen } from '../src/features/home/screens/HomeScreen';
+import { getLocalToday } from '../src/domain/deadline-utils';
 
 jest.mock('../src/data/hooks/useOpportunityQueries', () => ({
   useSortedOpportunities: jest.fn(() => ({
@@ -74,41 +75,47 @@ describe('HomeScreen', () => {
     expect(screen.getByText('Never lose track of an opportunity again.')).toBeTruthy();
   });
 
-  it('shows Urgent and Upcoming sections when opportunities are present', () => {
-    const mockOpportunities = [
-      {
-        id: '1',
-        title: 'Urgent Grant',
-        type: 'GRANT',
-        status: 'PREPARING',
-        deadline: {
-          kind: 'EXACT_INSTANT',
-          utcInstant: new Date(Date.now() + 86400000).toISOString(),
-          confidence: 1,
-          userConfirmed: true,
-        },
-      },
-      {
-        id: '2',
-        title: 'Upcoming Fellowship',
-        type: 'FELLOWSHIP',
-        status: 'PREPARING',
-        deadline: {
-          kind: 'EXACT_INSTANT',
-          utcInstant: new Date(Date.now() + 30 * 86400000).toISOString(),
-          confidence: 1,
-          userConfirmed: true,
-        },
-      },
-    ];
+  it('offers to add the first opportunity', () => {
+    (useSortedOpportunities as jest.Mock).mockReturnValue({ data: [], isLoading: false });
+    renderWithProviders(<HomeScreen {...mockProps} />);
+    fireEvent.press(screen.getByText('Add your first opportunity'));
+    expect(mockProps.navigation.navigate).toHaveBeenCalledWith('AddOpportunity', { screen: 'AddMain' });
+  });
 
+  it('puts the closest deadline on top and groups the rest', () => {
+    const inDays = (days: number) => {
+      const date = new Date();
+      date.setDate(date.getDate() + days);
+      return getLocalToday(date);
+    };
+    const opportunity = (title: string, days: number, over = {}) => ({
+      id: title,
+      title,
+      opportunityType: 'GRANT',
+      status: 'SAVED',
+      deadline: { kind: 'DATE_ONLY', localDate: inDays(days), utcInstant: null },
+      ...over,
+    });
     (useSortedOpportunities as jest.Mock).mockReturnValue({
-      data: mockOpportunities,
+      data: [
+        opportunity('Missed grant', -2),
+        opportunity('Skipped grant', 0, { status: 'SKIPPED' }),
+        opportunity('Closest grant', 2),
+        opportunity('Second grant', 5),
+        opportunity('Later grant', 30),
+      ],
       isLoading: false,
     });
 
     renderWithProviders(<HomeScreen {...mockProps} />);
-    expect(screen.getByText('Urgent')).toBeTruthy();
-    expect(screen.getByText('Upcoming')).toBeTruthy();
+    const card = within(screen.getByTestId('next-deadline'));
+    expect(card.getByText('2 days left')).toBeTruthy();
+    expect(card.getByText('Closest grant')).toBeTruthy();
+    expect(screen.getAllByText('Closest grant')).toHaveLength(1);
+    expect(screen.queryByText('Skipped grant')).toBeNull();
+    for (const text of ['Needs attention', 'Missed grant', 'This week', 'Second grant', 'Later', 'Later grant']) {
+      expect(screen.getByText(text)).toBeTruthy();
+    }
+    expect(screen.getAllByText(/^Grant ·/)).toHaveLength(3);
   });
 });

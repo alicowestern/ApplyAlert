@@ -3,12 +3,14 @@ import { StyleSheet, View, ScrollView, ActivityIndicator } from 'react-native';
 import { ScreenContainer } from '../../../components/ScreenContainer';
 import { Typography } from '../../../components/Typography';
 import { OpportunityCard } from '../../../components/OpportunityCard';
+import { NextDeadlineCard } from '../../../components/NextDeadlineCard';
 import { EmptyState } from '../../../components/EmptyState';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useSortedOpportunities } from '../../../data/hooks/useOpportunityQueries';
 import { classifyDeadline } from '../../../domain/deadline-classification';
 import type { HomeStackScreenProps } from '../../../app/navigation/types';
-import { CheckCircle2, Calendar } from 'lucide-react-native';
+import type { Opportunity } from '@applyalert/contracts';
+import { BellRing, CheckCircle2 } from 'lucide-react-native';
 
 export function greeting(hour: number): string {
   if (hour < 12) return 'Good morning';
@@ -33,117 +35,75 @@ export function HomeScreen({ navigation }: HomeStackScreenProps<'HomeMain'>) {
     );
   }
 
-  // Filter urgent vs upcoming vs needs attention
-  const urgent = [];
-  const upcoming = [];
-  const needsAttention = [];
-  
-  let preparingCount = 0;
+  // Sorted by deadline, so the first dated one is the closest
+  const active = (opportunities ?? []).filter((o) => o.status === 'SAVED' || o.status === 'PREPARING');
+  const next = active.find((o) => ['TODAY', 'URGENT', 'SOON', 'UPCOMING'].includes(classifyDeadline(o.deadline)));
 
-  if (opportunities) {
-    for (const opp of opportunities) {
-      if (opp.status === 'APPLIED' || opp.status === 'ARCHIVED') continue;
-      
-      if (opp.status === 'PREPARING') preparingCount++;
-
-      const urgency = classifyDeadline(opp.deadline);
-      if (urgency === 'AMBIGUOUS') {
-        needsAttention.push(opp);
-      } else if (urgency === 'TODAY' || urgency === 'URGENT' || urgency === 'SOON' || urgency === 'OVERDUE') {
-        urgent.push(opp);
-      } else {
-        upcoming.push(opp);
-      }
-    }
+  const needsAttention: Opportunity[] = [];
+  const thisWeek: Opportunity[] = [];
+  const later: Opportunity[] = [];
+  for (const opportunity of active) {
+    if (opportunity === next) continue;
+    const urgency = classifyDeadline(opportunity.deadline);
+    if (urgency === 'AMBIGUOUS' || urgency === 'OVERDUE') needsAttention.push(opportunity);
+    else if (urgency === 'TODAY' || urgency === 'URGENT' || urgency === 'SOON') thisWeek.push(opportunity);
+    else later.push(opportunity);
   }
 
-
-  if (opportunities && opportunities.length === 0) {
+  if (active.length === 0) {
+    const isNew = !opportunities?.length;
     return (
       <ScreenContainer testID="home-screen">
         <View style={styles.centerContent}>
-          <EmptyState 
-            title="Never lose track of an opportunity again." 
-            description="Add an opportunity and ApplyAlert will help you keep its deadline in sight." 
+          <EmptyState
+            title={isNew ? 'Never lose track of an opportunity again.' : 'You are all caught up'}
+            description={
+              isNew
+                ? 'Paste a link and AI finds the deadline. ApplyAlert then reminds you in time.'
+                : 'Add your next scholarship, job or grant and we will watch its deadline.'
+            }
+            IconComponent={isNew ? BellRing : CheckCircle2}
+            action={{
+              title: isNew ? 'Add your first opportunity' : 'Add an opportunity',
+              onPress: () => navigation.navigate('AddOpportunity', { screen: 'AddMain' }),
+            }}
           />
         </View>
       </ScreenContainer>
     );
   }
 
+  const renderSection = (title: string, items: Opportunity[]) =>
+    items.length > 0 && (
+      <View style={styles.section}>
+        <View style={styles.sectionHeader}>
+          <Typography variant="heading3">{title}</Typography>
+          <Typography variant="body" color={theme.colors.textSecondary}>{items.length}</Typography>
+        </View>
+        {items.map((opportunity) => (
+          <OpportunityCard key={opportunity.id} opportunity={opportunity} onPress={() => handlePress(opportunity.id)} />
+        ))}
+      </View>
+    );
+
   return (
     <ScreenContainer testID="home-screen">
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         <View style={styles.header}>
           <Typography variant="heading1">{greeting(new Date().getHours())}</Typography>
-          <Typography
-            variant="bodySmall"
-            color={theme.colors.textSecondary}
-            style={styles.subtitle}
-          >
-            Your opportunities
+          <Typography variant="body" color={theme.colors.textSecondary}>
+            {active.length === 1 ? 'You are tracking 1 opportunity' : `You are tracking ${active.length} opportunities`}
           </Typography>
-          
-          <View style={styles.summaryContainer}>
-            <View style={styles.summaryItem}>
-              <Typography variant="heading3" color={theme.colors.urgency.critical}>{urgent.length}</Typography>
-              <Typography variant="caption" color={theme.colors.textSecondary}>urgent</Typography>
-            </View>
-            <View style={styles.summaryItem}>
-              <Typography variant="heading3">{upcoming.length}</Typography>
-              <Typography variant="caption" color={theme.colors.textSecondary}>upcoming</Typography>
-            </View>
-            <View style={styles.summaryItem}>
-              <Typography variant="heading3" color={theme.colors.primary[600]}>{preparingCount}</Typography>
-              <Typography variant="caption" color={theme.colors.textSecondary}>preparing</Typography>
-            </View>
-          </View>
         </View>
 
-        {needsAttention.length > 0 && (
+        {next && (
           <View style={styles.section}>
-            <Typography variant="heading3" color={theme.colors.info} style={styles.sectionTitle}>
-              Needs Attention
-            </Typography>
-            {needsAttention.map(opp => (
-              <OpportunityCard key={opp.id} opportunity={opp} onPress={() => handlePress(opp.id)} />
-            ))}
+            <NextDeadlineCard opportunity={next} onPress={() => handlePress(next.id)} />
           </View>
         )}
-
-        <View style={styles.section}>
-          <Typography variant="heading3" color={theme.colors.urgency.critical} style={styles.sectionTitle}>
-            Urgent
-          </Typography>
-          {urgent.length > 0 ? (
-            urgent.map(opp => (
-              <OpportunityCard key={opp.id} opportunity={opp} onPress={() => handlePress(opp.id)} />
-            ))
-          ) : (
-            <EmptyState 
-              title="No urgent deadlines" 
-              description="You're all caught up for now." 
-              IconComponent={CheckCircle2}
-            />
-          )}
-        </View>
-
-        <View style={styles.section}>
-          <Typography variant="heading3" style={styles.sectionTitle}>
-            Upcoming
-          </Typography>
-          {upcoming.length > 0 ? (
-            upcoming.map(opp => (
-              <OpportunityCard key={opp.id} opportunity={opp} onPress={() => handlePress(opp.id)} />
-            ))
-          ) : (
-            <EmptyState 
-              title="No upcoming opportunities" 
-              description={urgent.length > 0 ? "All your opportunities are urgent." : "No upcoming deadlines."}
-              IconComponent={Calendar}
-            />
-          )}
-        </View>
+        {renderSection('Needs attention', needsAttention)}
+        {renderSection('This week', thisWeek)}
+        {renderSection('Later', later)}
       </ScrollView>
     </ScreenContainer>
   );
@@ -155,26 +115,16 @@ const styles = StyleSheet.create({
   },
   header: {
     paddingTop: 16,
-    paddingBottom: 24,
-  },
-  subtitle: {
-    marginTop: 4,
-  },
-  summaryContainer: {
-    flexDirection: 'row',
-    gap: 24,
-    marginTop: 16,
-    paddingTop: 16,
-    borderTopWidth: 1,
-    borderTopColor: '#E4E8EC',
-  },
-  summaryItem: {
-    alignItems: 'flex-start',
+    paddingBottom: 20,
+    gap: 4,
   },
   section: {
-    marginBottom: 24,
+    marginBottom: 20,
   },
-  sectionTitle: {
+  sectionHeader: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    justifyContent: 'space-between',
     marginBottom: 12,
   },
   centerContent: {

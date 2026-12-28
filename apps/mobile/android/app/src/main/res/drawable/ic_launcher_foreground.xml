@@ -1,0 +1,27 @@
+<!-- A reminder bell with a check: applied on time. Older phones use the matching PNG files. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="2.5"
+        android:scaleY="2.5"
+        android:translateX="24"
+        android:translateY="23.4">
+        <path
+            android:fillColor="#FFFFFF"
+            android:pathData="M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.9,2 2,2zM18,16v-5c0,-3.07 -1.63,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5S10.5,3.17 10.5,4v0.68C7.64,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z" />
+        <path
+            android:pathData="M9.2,12.1l2.1,2.1l3.8,-4"
+            android:strokeColor="#0D9580"
+            android:strokeWidth="1.8"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FFC107"
+            android:pathData="M17.4,3.2a2.8,2.8 0,1 1,0 5.6a2.8,2.8 0,1 1,0 -5.6z"
+            android:strokeColor="#0D9580"
+            android:strokeWidth="1.2" />
+    </group>
+</vector>
