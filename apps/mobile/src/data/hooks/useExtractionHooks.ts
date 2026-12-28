@@ -21,8 +21,13 @@ export function useExtraction(extractionId: string | undefined) {
 }
 
 export function useTriggerExtraction() {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (importId: string) => api.triggerExtraction(importId),
+    // A retry reuses the same extraction, so its cached failure must not come back
+    onSuccess: (extraction) => {
+      queryClient.setQueryData(['extractions', extraction.id], extraction);
+    },
   });
 }
 

@@ -64,6 +64,16 @@ export function ImportProcessingScreen({
     }
   };
 
+  const handleRetry = () => {
+    if (imp?.status === 'FAILED') {
+      navigation.replace('PasteInput');
+      return;
+    }
+    // The content was read fine, so run only the AI again; the effect above starts it
+    setExtractionId(undefined);
+    triggerExtraction.reset();
+  };
+
   return (
     <ScreenContainer testID="import-processing-screen">
       <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -143,7 +153,7 @@ export function ImportProcessingScreen({
                   styles.actionButton,
                   { backgroundColor: theme.colors.primary[600], borderRadius: theme.radius.md },
                 ]}
-                onPress={() => navigation.replace('PasteInput')}
+                onPress={handleRetry}
               >
                 <RefreshCw size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
                 <Typography variant="heading3" color="#FFFFFF">
