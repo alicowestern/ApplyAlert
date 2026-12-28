@@ -2,6 +2,6 @@
   "name": "ApplyAlert",
   "displayName": "ApplyAlert",
   "version": "1.0.0",
-  "apiUrl": "",
+  "apiUrl": "https://applyalert-api.onrender.com",
   "privacyPolicyUrl": ""
 }
