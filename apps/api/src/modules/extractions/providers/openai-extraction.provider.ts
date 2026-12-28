@@ -15,6 +15,9 @@ const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai
 /** Tried in order: popular models are often briefly overloaded, above all on free tiers. */
 const DEFAULT_MODELS = { gemini: 'gemini-3.8-flash,gemini-3.5-flash-lite', openai: 'gpt-6-luna' };
 
+/** The first round moves on quickly from a busy model; the second waits for a slow one. */
+const ROUND_TIMEOUTS_MS = [12_000, 30_000];
+
 /** Overloaded, rate limited or unreachable, so another model or attempt may work. */
 function isTemporary(error: unknown): boolean {
   if (error instanceof OpenAI.APIConnectionError) return true; // Includes timeouts
@@ -38,7 +41,7 @@ export class OpenAiExtractionProvider implements ExtractionProvider {
     this.provider = geminiKey ? 'gemini' : 'openai';
     this.models = (config.get<string>('AI_MODEL') || DEFAULT_MODELS[this.provider]).split(',').map((m) => m.trim());
     this.client = apiKey
-      ? new OpenAI({ apiKey, baseURL: geminiKey ? GEMINI_BASE_URL : undefined, timeout: 30_000, maxRetries: 0 })
+      ? new OpenAI({ apiKey, baseURL: geminiKey ? GEMINI_BASE_URL : undefined, maxRetries: 0 })
       : null;
     this.logger.log(this.client ? `AI import uses ${this.provider} (${this.models.join(', then ')})` : 'AI import is off: no API key is set');
   }
@@ -54,7 +57,8 @@ export class OpenAiExtractionProvider implements ExtractionProvider {
     const userContent = await this.buildUserContent(input);
 
     let lastError: unknown;
-    for (const model of [...this.models, ...this.models]) {
+    const attempts = ROUND_TIMEOUTS_MS.flatMap((timeout) => this.models.map((model) => ({ model, timeout })));
+    for (const { model, timeout } of attempts) {
       try {
         const completion = await this.client.chat.completions.parse({
           model,
@@ -63,7 +67,7 @@ export class OpenAiExtractionProvider implements ExtractionProvider {
             { role: 'user', content: userContent },
           ],
           response_format: zodResponseFormat(ExtractionResultSchema, 'extraction_result'),
-        });
+        }, { timeout });
         const result = completion.choices[0]?.message?.parsed;
         if (!result) throw new Error('The AI returned an empty or invalid structured output.');
         return { result: result as ExtractionResult, provider: this.provider, model };
