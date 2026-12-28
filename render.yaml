@@ -10,8 +10,9 @@ services:
     # Not health/ready: it queries the database, which would keep Neon from sleeping
     healthCheckPath: /api/v1/health
     envVars:
+      # Cloudflare and Render's own proxies; fewer would rate-limit the proxies, not the visitors
       - key: TRUST_PROXY_HOPS
-        value: 1
+        value: 3
       # Render asks for these once, when the service is created
       - key: DATABASE_URL
         sync: false
