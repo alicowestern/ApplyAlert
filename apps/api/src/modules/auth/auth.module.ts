@@ -5,7 +5,7 @@ import { AccountService } from './account.service';
 import { AuthController } from './auth.controller';
 import { AuthGuard } from './auth.guard';
 import { AuthService } from './auth.service';
-import { LinkedInService } from './linkedin.service';
+import { SocialLoginService } from './social-login.service';
 
 @Module({
   imports: [ThrottlerModule.forRoot([{ limit: 300, ttl: 60_000 }])],
@@ -13,7 +13,7 @@ import { LinkedInService } from './linkedin.service';
   providers: [
     AuthService,
     AccountService,
-    LinkedInService,
+    SocialLoginService,
     // Order matters: rate limiting runs before the session lookup
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },

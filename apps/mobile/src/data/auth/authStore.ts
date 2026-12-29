@@ -14,7 +14,7 @@ import { createMMKV } from 'react-native-mmkv';
 import { sha256 } from '@noble/hashes/sha2';
 import { bytesToHex, randomBytes, utf8ToBytes } from '@noble/hashes/utils';
 import { create } from 'zustand';
-import type { AuthSession, AuthUser, EmailCredentialsDto, PasswordResetConfirmDto } from '@applyalert/contracts';
+import type { AuthSession, AuthUser, EmailCredentialsDto, PasswordResetConfirmDto, SocialProvider } from '@applyalert/contracts';
 import { ApiClientError, defaultApiClient } from '../services/api/ApiClient';
 import { opportunityRepository } from '../repository';
 import { clearExtras } from '../extras/extrasStore';
@@ -26,7 +26,7 @@ import { refreshReminders } from '../../services/notifications/NotificationSched
 
 const KEYCHAIN = { service: 'applyalert-session' };
 const OWNER_KEY = 'data-owner-id';
-const VERIFIER_KEY = 'linkedin-verifier';
+const VERIFIER_KEY = 'social-verifier';
 const storage = createMMKV({ id: 'applyalert-auth' });
 
 export function authErrorMessage(e: unknown): string {
@@ -126,19 +126,19 @@ defaultApiClient.onUnauthorized = () => {
   });
 };
 
-export async function startLinkedInSignIn(): Promise<void> {
+export async function startSocialSignIn(provider: SocialProvider): Promise<void> {
   const verifier = bytesToHex(randomBytes(32));
   // Persisted because Android may close the app while the browser is open
   storage.set(VERIFIER_KEY, verifier);
-  await Linking.openURL(defaultApiClient.linkedInStartUrl(bytesToHex(sha256(utf8ToBytes(verifier)))));
+  await Linking.openURL(defaultApiClient.socialStartUrl(provider, bytesToHex(sha256(utf8ToBytes(verifier)))));
 }
 
-const LINKEDIN_ERRORS: Record<string, string> = {
-  cancelled: 'LinkedIn sign-in was cancelled.',
+const SOCIAL_ERRORS: Record<string, string> = {
+  cancelled: 'Sign-in was cancelled.',
   email_in_use: 'You already have an account with this email. Sign in with your password.',
 };
 
-/** Handles applyalert://auth?code=… after LinkedIn. Ignores links we aren't waiting for. */
+/** Handles applyalert://auth?code=… after Google or LinkedIn. Ignores links we aren't waiting for. */
 export async function handleAuthLink(url: string | null | undefined): Promise<void> {
   const verifier = storage.getString(VERIFIER_KEY);
   if (!verifier || !url?.startsWith('applyalert://auth?')) return;
@@ -147,7 +147,7 @@ export async function handleAuthLink(url: string | null | undefined): Promise<vo
   const code = /[?&]code=([\w-]+)/.exec(url)?.[1];
   if (!code) {
     const error = /[?&]error=(\w+)/.exec(url)?.[1] ?? '';
-    throw new Error(LINKEDIN_ERRORS[error] ?? 'LinkedIn sign-in failed. Please try again.');
+    throw new Error(SOCIAL_ERRORS[error] ?? 'Sign-in failed. Please try again.');
   }
-  await startSession(await defaultApiClient.exchangeLinkedInCode({ code, verifier }));
+  await startSession(await defaultApiClient.exchangeSocialCode({ code, verifier }));
 }

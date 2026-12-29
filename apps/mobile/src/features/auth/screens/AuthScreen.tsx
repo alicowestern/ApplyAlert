@@ -20,6 +20,7 @@ import {
   RegisterSchema,
 } from '@applyalert/validation';
 import { BrandIcon } from '../../../components/BrandIcon';
+import { GoogleIcon } from '../components/GoogleIcon';
 import { Button } from '../../../components/Button';
 import { ScreenContainer } from '../../../components/ScreenContainer';
 import { TextField } from '../../../components/TextField';
@@ -32,7 +33,7 @@ import {
   resetPassword,
   signIn,
   signUp,
-  startLinkedInSignIn,
+  startSocialSignIn,
   useAuthStore,
 } from '../../../data/auth/authStore';
 
@@ -64,6 +65,7 @@ export function AuthScreen() {
     queryFn: () => defaultApiClient.getAuthProviders(),
   });
 
+  const { google = false, linkedin = false } = providers.data ?? {};
   const isNewPassword = mode === 'signUp' || mode === 'reset';
 
   const changeMode = (next: Mode) => {
@@ -224,22 +226,36 @@ export function AuthScreen() {
 
           <Button testID="auth-submit" title={TEXT[mode].submit} onPress={handleSubmit} busy={busy} />
 
-          {(mode === 'signIn' || mode === 'signUp') && providers.data?.linkedin && (
+          {(mode === 'signIn' || mode === 'signUp') && (google || linkedin) && (
             <>
               <Typography variant="caption" align="center" color={theme.colors.textTertiary} style={styles.or}>
                 or
               </Typography>
-              <TouchableOpacity
-                testID="auth-linkedin"
-                accessibilityRole="button"
-                style={[styles.button, styles.linkedIn, busy && styles.busy]}
-                onPress={() => run(startLinkedInSignIn)}
-                disabled={busy}
-              >
-                <Typography variant="button" color="#FFFFFF">
-                  Continue with LinkedIn
-                </Typography>
-              </TouchableOpacity>
+              <View style={styles.social}>
+                {google && (
+                  <TouchableOpacity
+                    testID="auth-google"
+                    accessibilityRole="button"
+                    style={[styles.button, styles.google, busy && styles.busy]}
+                    onPress={() => run(() => startSocialSignIn('google'))}
+                    disabled={busy}
+                  >
+                    <GoogleIcon />
+                    <Typography variant="button" color="#1F1F1F">Continue with Google</Typography>
+                  </TouchableOpacity>
+                )}
+                {linkedin && (
+                  <TouchableOpacity
+                    testID="auth-linkedin"
+                    accessibilityRole="button"
+                    style={[styles.button, styles.linkedIn, busy && styles.busy]}
+                    onPress={() => run(() => startSocialSignIn('linkedin'))}
+                    disabled={busy}
+                  >
+                    <Typography variant="button" color="#FFFFFF">Continue with LinkedIn</Typography>
+                  </TouchableOpacity>
+                )}
+              </View>
             </>
           )}
 
@@ -271,8 +287,10 @@ const styles = StyleSheet.create({
   fields: { gap: 16, marginBottom: 20 },
   showPassword: { position: 'absolute', right: 0, top: 0 },
   forgot: { alignSelf: 'flex-end', paddingBottom: 16 },
-  button: { minHeight: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 56, borderRadius: 20, flexDirection: 'row', gap: 12, alignItems: 'center', justifyContent: 'center' },
   busy: { opacity: 0.6 },
+  social: { gap: 12 },
+  google: { backgroundColor: '#FFFFFF', borderWidth: 1, borderColor: '#747775' },
   linkedIn: { backgroundColor: LINKEDIN_BLUE },
   or: { marginVertical: 12 },
   toggle: { paddingVertical: 20 },

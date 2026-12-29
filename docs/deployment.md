@@ -31,6 +31,12 @@ The API applies database migrations when it starts. HTTPS certificates are autom
 - **One server only:** rate limits are local to one API process, and so are uploads unless the `S3_*` settings are used. Running several needs those settings and a shared rate-limit store.
 - **AI import:** set `GEMINI_API_KEY` or `OPENAI_API_KEY`, and a monthly spending limit with that provider. On Gemini's free tier Google may use imported content to improve its products; the paid tier does not. Read Google's terms before using the free tier in a public app.
 
+### Google sign-in (optional)
+
+In the Google Cloud console, set up Google Auth Platform, then create a **Web application** client with
+`https://<API_DOMAIN>/api/v1/auth/google/callback` as authorized redirect URI. Put the ID and secret in `.env`.
+Until the app is published there, only the listed test users can sign in.
+
 ### LinkedIn sign-in (optional)
 
 Create an app at <https://developer.linkedin.com>, add "Sign In with LinkedIn using OpenID Connect", register
@@ -67,14 +73,14 @@ Create an app at <https://developer.linkedin.com>, add "Sign In with LinkedIn us
 
 - Host the privacy policy (draft: [privacy-policy.md](privacy-policy.md)) on a public page.
 - Give Google a web page explaining how to request account deletion. It can be a section of the privacy policy. In the app it is under Settings → Delete account.
-- Fill in the Data safety form: email address, name (LinkedIn), user content and files; encrypted in transit; deletion available.
+- Fill in the Data safety form: email address, name (Google or LinkedIn), user content and files; encrypted in transit; deletion available.
 - Provide a test account for the reviewers.
 - Run a closed test before production.
 
 ## 4. Check on a real phone
 
 - [ ] Create an account, sign out, sign in, reset the password
-- [ ] LinkedIn sign-in returns to the app
+- [ ] Google and LinkedIn sign-in return to the app
 - [ ] Import a link, text, a photo and a PDF; share a page from Chrome
 - [ ] Set a deadline of tomorrow and a reminder hour a few minutes ahead; the notification arrives with the app closed, and opens the opportunity
 - [ ] Reminders still arrive after a restart

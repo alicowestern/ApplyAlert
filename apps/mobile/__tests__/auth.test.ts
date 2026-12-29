@@ -7,7 +7,7 @@ import {
   restoreSession,
   signIn,
   signOut,
-  startLinkedInSignIn,
+  startSocialSignIn,
   useAuthStore,
 } from '../src/data/auth/authStore';
 import { ApiClientError, defaultApiClient } from '../src/data/services/api/ApiClient';
@@ -90,27 +90,27 @@ describe('sessions and local data', () => {
   });
 });
 
-describe('LinkedIn sign-in', () => {
+describe('Google and LinkedIn sign-in', () => {
   it('exchanges the code with the verifier matching the challenge, once', async () => {
     const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    const exchange = jest.spyOn(defaultApiClient, 'exchangeLinkedInCode').mockResolvedValue(session('li'));
+    const exchange = jest.spyOn(defaultApiClient, 'exchangeSocialCode').mockResolvedValue(session('social'));
 
     await handleAuthLink('applyalert://auth?code=unexpected');
     expect(exchange).not.toHaveBeenCalled();
 
-    await startLinkedInSignIn();
+    await startSocialSignIn('google');
     await handleAuthLink('applyalert://auth?code=abc-_1');
     await handleAuthLink('applyalert://auth?code=abc-_1');
     expect(exchange).toHaveBeenCalledTimes(1);
     const { code, verifier } = exchange.mock.calls[0]![0];
     expect(code).toBe('abc-_1');
-    expect(open.mock.calls[0]![0]).toContain(`challenge=${bytesToHex(sha256(utf8ToBytes(verifier)))}`);
-    expect(useAuthStore.getState().user?.id).toBe('li');
+    expect(open.mock.calls[0]![0]).toContain(`/auth/google/start?challenge=${bytesToHex(sha256(utf8ToBytes(verifier)))}`);
+    expect(useAuthStore.getState().user?.id).toBe('social');
   });
 
   it('explains errors', async () => {
     jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
-    await startLinkedInSignIn();
+    await startSocialSignIn('google');
     await expect(handleAuthLink('applyalert://auth?error=email_in_use')).rejects.toThrow(/password/);
   });
 });

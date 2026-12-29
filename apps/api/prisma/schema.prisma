@@ -13,9 +13,10 @@ model User {
   updatedAt DateTime @updatedAt
 
   email        String? @unique // Always stored lowercase
-  passwordHash String? // Null for LinkedIn-only accounts
+  passwordHash String? // Null for Google- or LinkedIn-only accounts
   displayName  String?
   linkedInId   String? @unique
+  googleId     String? @unique
 
   sessions      Session[]
   passwordReset PasswordReset?
@@ -47,9 +48,10 @@ model PasswordReset {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
-/// Short-lived state for one in-progress LinkedIn sign-in.
-model LinkedInLogin {
+/// Short-lived state for one in-progress Google or LinkedIn sign-in.
+model SocialLogin {
   id        String   @id @default(uuid())
+  provider  String
   stateHash String   @unique
   challenge String
   codeHash  String?  @unique

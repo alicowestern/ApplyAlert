@@ -19,8 +19,9 @@ import {
   ConfirmExtractionResponseDto,
   EmailCredentialsDto,
   ExtractionResponseDto,
-  LinkedInExchangeDto,
   PasswordResetConfirmDto,
+  SocialExchangeDto,
+  SocialProvider,
 } from '@applyalert/contracts';
 
 export interface ApiClientConfig {
@@ -168,12 +169,12 @@ export class ApiClient {
     return this.request<AuthProviders>('/auth/providers');
   }
 
-  linkedInStartUrl(challenge: string): string {
-    return `${this.baseUrl}/auth/linkedin/start?challenge=${challenge}`;
+  socialStartUrl(provider: SocialProvider, challenge: string): string {
+    return `${this.baseUrl}/auth/${provider}/start?challenge=${challenge}`;
   }
 
-  async exchangeLinkedInCode(dto: LinkedInExchangeDto): Promise<AuthSession> {
-    return this.request<AuthSession>('/auth/linkedin/exchange', { method: 'POST', body: JSON.stringify(dto) });
+  async exchangeSocialCode(dto: SocialExchangeDto): Promise<AuthSession> {
+    return this.request<AuthSession>('/auth/social/exchange', { method: 'POST', body: JSON.stringify(dto) });
   }
 
   // ─── Opportunities ─────────────────────────────────────────────

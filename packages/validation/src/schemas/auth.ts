@@ -37,10 +37,12 @@ export const LoginSchema = z.object({
   password: z.string().min(1, 'Password is required').max(128),
 });
 
-export const LinkedInExchangeSchema = z.object({
+export const SocialProviderSchema = z.enum(['google', 'linkedin']);
+
+export const SocialExchangeSchema = z.object({
   code: z.string().min(20).max(200),
   verifier: z.string().min(43).max(128),
 });
 
 /** Hex SHA-256 digest of the app's verifier. */
-export const LinkedInChallengeSchema = z.string().regex(/^[a-f0-9]{64}$/);
+export const SocialChallengeSchema = z.string().regex(/^[a-f0-9]{64}$/);

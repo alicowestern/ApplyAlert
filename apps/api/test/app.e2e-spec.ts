@@ -1,6 +1,6 @@
 /**
  * Drives the real HTTP app against a real PostgreSQL database (DATABASE_URL,
- * with migrations applied). Only LinkedIn and the AI are faked, at `fetch`.
+ * with migrations applied). Only Google, LinkedIn and the AI are faked, at `fetch`.
  */
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -16,6 +16,8 @@ Object.assign(process.env, {
   UPLOAD_DIR: uploadDir,
   GEMINI_API_KEY: 'test-key',
   PUBLIC_API_URL: 'https://api.example.test',
+  GOOGLE_CLIENT_ID: 'google-id',
+  GOOGLE_CLIENT_SECRET: 'google-secret',
   LINKEDIN_CLIENT_ID: 'client-id',
   LINKEDIN_CLIENT_SECRET: 'client-secret',
   AI_DAILY_LIMIT: '2',
@@ -49,7 +51,7 @@ const opportunity = (extra: object = {}) => ({
 describe('API (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
-  let linkedInProfile: Record<string, unknown>;
+  let socialProfile: Record<string, unknown>;
   let aiRequests: any[];
   let overloadedModel: string | null = null;
   let sendMail: jest.SpyInstance;
@@ -74,8 +76,8 @@ describe('API (e2e)', () => {
   beforeAll(async () => {
     jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
       const url = String(input instanceof Request ? input.url : input);
-      if (url.includes('linkedin.com/oauth/v2/accessToken')) return json({ access_token: 'li-token' });
-      if (url.includes('api.linkedin.com/v2/userinfo')) return json(linkedInProfile);
+      if (url === 'https://oauth2.googleapis.com/token' || url.includes('linkedin.com/oauth/v2/accessToken')) return json({ access_token: 'social-token' });
+      if (url.includes('googleapis.com/v1/userinfo') || url.includes('api.linkedin.com/v2/userinfo')) return json(socialProfile);
       if (url === 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions') {
         const body = JSON.parse(String(init?.body));
         aiRequests.push(body);
@@ -249,55 +251,68 @@ describe('API (e2e)', () => {
     await api('post', '/imports/text', token).send({ text: 'é'.repeat(100_000) }).expect(201);
   });
 
-  describe('LinkedIn sign-in', () => {
+  describe.each([
+    ['google', 'accounts.google.com'],
+    ['linkedin', 'www.linkedin.com'],
+  ])('%s sign-in', (provider, host) => {
     const begin = async () => {
       const verifier = randomBytes(32).toString('base64url');
-      const res = await api('get', `/auth/linkedin/start?challenge=${sha256(verifier)}`).expect(302);
+      const res = await api('get', `/auth/${provider}/start?challenge=${sha256(verifier)}`).expect(302);
       const url = new URL(res.headers.location);
-      expect(url.host).toBe('www.linkedin.com');
+      expect(url.host).toBe(host);
       expect(url.searchParams.get('redirect_uri')).toBe(
-        'https://api.example.test/api/v1/auth/linkedin/callback',
+        `https://api.example.test/api/v1/auth/${provider}/callback`,
       );
       return { verifier, state: url.searchParams.get('state')! };
     };
     const callback = async (state: string) =>
-      new URL((await api('get', `/auth/linkedin/callback?code=abc&state=${state}`).expect(302)).headers.location);
+      new URL((await api('get', `/auth/${provider}/callback?code=abc&state=${state}`).expect(302)).headers.location);
 
     it('creates an account once, then reuses it', async () => {
-      linkedInProfile = { sub: randomUUID(), name: 'Sam Lee', email: uniqueEmail(), email_verified: true };
+      socialProfile = { sub: randomUUID(), name: 'Sam Lee', email: uniqueEmail(), email_verified: true };
       const signIn = async () => {
         const { verifier, state } = await begin();
         const code = (await callback(state)).searchParams.get('code');
-        const res = await api('post', '/auth/linkedin/exchange').send({ code, verifier }).expect(200);
+        const res = await api('post', '/auth/social/exchange').send({ code, verifier }).expect(200);
         return res.body.data;
       };
       const first = await signIn();
       userIds.push(first.user.id);
-      expect(first.user).toMatchObject({ displayName: 'Sam Lee', email: linkedInProfile.email });
+      expect(first.user).toMatchObject({ displayName: 'Sam Lee', email: socialProfile.email });
       expect((await signIn()).user.id).toBe(first.user.id);
       await api('get', '/auth/me', first.token).expect(200);
     });
 
     it('rejects a wrong verifier, a reused code, and a reused or forged state', async () => {
-      linkedInProfile = { sub: randomUUID() };
+      socialProfile = { sub: randomUUID() };
       const { verifier, state } = await begin();
       const code = (await callback(state)).searchParams.get('code');
       const stolen = randomBytes(32).toString('base64url');
-      await api('post', '/auth/linkedin/exchange').send({ code, verifier: stolen }).expect(401);
+      await api('post', '/auth/social/exchange').send({ code, verifier: stolen }).expect(401);
       expect((await callback(state)).searchParams.get('error')).toBe('expired');
 
-      const ok = await api('post', '/auth/linkedin/exchange').send({ code, verifier }).expect(200);
+      const ok = await api('post', '/auth/social/exchange').send({ code, verifier }).expect(200);
       userIds.push(ok.body.data.user.id);
-      await api('post', '/auth/linkedin/exchange').send({ code, verifier }).expect(401);
+      await api('post', '/auth/social/exchange').send({ code, verifier }).expect(401);
       expect((await callback('forged')).searchParams.get('error')).toBe('expired');
     });
 
     it('does not take over an email account with the same address', async () => {
       const { email } = await register();
-      linkedInProfile = { sub: randomUUID(), email, email_verified: true };
+      socialProfile = { sub: randomUUID(), email, email_verified: true };
       const { state } = await begin();
       expect((await callback(state)).searchParams.get('error')).toBe('email_in_use');
     });
+  });
+
+  it('keeps each sign-in with the provider it started with', async () => {
+    expect((await api('get', '/auth/providers').expect(200)).body.data).toMatchObject({ google: true, linkedin: true });
+    await api('get', `/auth/facebook/start?challenge=${sha256('x')}`).expect(400);
+
+    const res = await api('get', `/auth/google/start?challenge=${sha256('x')}`).expect(302);
+    const state = new URL(res.headers.location).searchParams.get('state');
+    const back = await api('get', `/auth/linkedin/callback?code=abc&state=${state}`).expect(302);
+    expect(back.headers.location).toBe('applyalert://auth?error=expired');
   });
 
   describe('opportunities', () => {

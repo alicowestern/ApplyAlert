@@ -8,7 +8,7 @@ const schemas: Record<keyof typeof BODY_EXAMPLES, ZodTypeAny> = {
   deleteAccount: v.DeleteAccountSchema,
   passwordResetRequest: v.PasswordResetRequestSchema,
   passwordResetConfirm: v.PasswordResetConfirmSchema,
-  linkedInExchange: v.LinkedInExchangeSchema,
+  socialExchange: v.SocialExchangeSchema,
   createOpportunity: v.CreateOpportunityDtoSchema,
   updateOpportunity: v.UpdateOpportunityDtoSchema,
   updateStatus: v.UpdateStatusDtoSchema,

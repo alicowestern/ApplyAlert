@@ -48,7 +48,7 @@ export function SettingsScreen({ navigation }: SettingsStackScreenProps<'Setting
             testID="sign-out-button"
             Icon={LogOut}
             title="Sign out"
-            note={user?.email ?? user?.displayName ?? 'Signed in with LinkedIn'}
+            note={user?.email ?? user?.displayName ?? 'Signed in'}
             action
             onPress={confirmSignOut}
           />

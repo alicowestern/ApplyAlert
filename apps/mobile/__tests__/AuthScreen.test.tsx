@@ -1,12 +1,15 @@
 import React from 'react';
+import { Linking } from 'react-native';
 import { configure, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { AuthScreen } from '../src/features/auth/screens/AuthScreen';
 import { ApiClientError, defaultApiClient } from '../src/data/services/api/ApiClient';
 
-function renderScreen(linkedin: boolean) {
-  jest.spyOn(defaultApiClient, 'getAuthProviders').mockResolvedValue({ linkedin, passwordReset: true });
+function renderScreen(social = {}) {
+  jest.spyOn(defaultApiClient, 'getAuthProviders').mockResolvedValue({
+    google: false, linkedin: false, passwordReset: true, ...social,
+  });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   render(
     <SafeAreaProvider
@@ -24,11 +27,18 @@ jest.setTimeout(30_000);
 configure({ asyncUtilTimeout: 10_000 });
 
 describe('AuthScreen', () => {
-  it('shows LinkedIn only when the server offers it', async () => {
-    renderScreen(true);
-    expect(await screen.findByText('Continue with LinkedIn')).toBeTruthy();
+  it('shows Google and LinkedIn only when the server offers them', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
+    renderScreen({ google: true });
+    fireEvent.press(await screen.findByText('Continue with Google'));
+    await waitFor(() => expect(open).toHaveBeenCalledWith(expect.stringContaining('/auth/google/start?challenge=')));
+    expect(screen.queryByText('Continue with LinkedIn')).toBeNull();
     screen.unmount();
-    renderScreen(false);
+    renderScreen({ linkedin: true });
+    expect(await screen.findByText('Continue with LinkedIn')).toBeTruthy();
+    expect(screen.queryByText('Continue with Google')).toBeNull();
+    screen.unmount();
+    renderScreen();
     await waitFor(() => expect(defaultApiClient.getAuthProviders).toHaveBeenCalled());
     expect(screen.queryByText('Continue with LinkedIn')).toBeNull();
   });
@@ -37,7 +47,7 @@ describe('AuthScreen', () => {
     const login = jest
       .spyOn(defaultApiClient, 'login')
       .mockRejectedValue(new ApiClientError('INVALID_CREDENTIALS', 'Incorrect email or password', 401));
-    renderScreen(false);
+    renderScreen();
     // Wait out the initial-link check
     await waitFor(() => expect(screen.getByText('Sign in')).toBeTruthy());
 
@@ -57,7 +67,7 @@ describe('AuthScreen', () => {
     const confirm = jest
       .spyOn(defaultApiClient, 'confirmPasswordReset')
       .mockRejectedValue(new ApiClientError('INVALID_RESET_CODE', 'This code is wrong', 400));
-    renderScreen(false);
+    renderScreen();
 
     fireEvent.press(await screen.findByText('Forgot password?'));
     fireEvent.changeText(screen.getByTestId('auth-email'), 'Me@example.com');

@@ -20,8 +20,10 @@ export const EnvSchema = z.object({
   S3_ACCESS_KEY_ID: z.string().optional(),
   S3_SECRET_ACCESS_KEY: z.string().optional(),
   S3_REGION: z.string().optional(),
-  // LinkedIn sign-in is offered only when all three are set
+  // Google and LinkedIn sign-in need this address plus their own ID and secret
   PUBLIC_API_URL: z.string().url().optional().or(z.literal('')),
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
   LINKEDIN_CLIENT_ID: z.string().optional(),
   LINKEDIN_CLIENT_SECRET: z.string().optional(),
 }).superRefine((env, ctx) => {

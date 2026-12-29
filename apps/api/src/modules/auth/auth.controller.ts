@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Logger, Post, Query, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Logger, Param, ParseEnumPipe, Post, Query, Req, Res } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
@@ -9,18 +9,20 @@ import type {
   AuthUser,
   DeleteAccountDto,
   EmailCredentialsDto,
-  LinkedInExchangeDto,
   PasswordResetConfirmDto,
   PasswordResetRequestDto,
+  SocialExchangeDto,
+  SocialProvider,
 } from '@applyalert/contracts';
 import {
   DeleteAccountSchema,
-  LinkedInChallengeSchema,
-  LinkedInExchangeSchema,
   LoginSchema,
   PasswordResetConfirmSchema,
   PasswordResetRequestSchema,
   RegisterSchema,
+  SocialChallengeSchema,
+  SocialExchangeSchema,
+  SocialProviderSchema,
 } from '@applyalert/validation';
 import { MailService } from '../../mail/mail.service';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -29,7 +31,7 @@ import { ZodValidationPipe } from '../../common/pipes/zod-validation.pipe';
 import { AccountService } from './account.service';
 import { AuthenticatedUser, getBearerToken, Public } from './auth.guard';
 import { AuthService } from './auth.service';
-import { LinkedInService } from './linkedin.service';
+import { SocialLoginService } from './social-login.service';
 
 /** Slows down password guessing: 10 attempts per minute per IP and route. */
 const StrictLimit = () => Throttle({ default: { limit: 10, ttl: 60_000 } });
@@ -43,7 +45,7 @@ export class AuthController {
     private readonly authService: AuthService,
     private readonly accounts: AccountService,
     private readonly mail: MailService,
-    private readonly linkedIn: LinkedInService,
+    private readonly social: SocialLoginService,
   ) {}
 
   @Public()
@@ -123,41 +125,48 @@ export class AuthController {
   @Get('providers')
   @ApiOperation({ summary: 'List optional sign-in methods' })
   providers(): ApiResponse<AuthProviders> {
-    return { success: true, data: { linkedin: this.linkedIn.isConfigured(), passwordReset: this.mail.isAvailable() }, error: null };
+    const data = {
+      google: this.social.isConfigured('google'),
+      linkedin: this.social.isConfigured('linkedin'),
+      passwordReset: this.mail.isAvailable(),
+    };
+    return { success: true, data, error: null };
   }
 
   @Public()
   @StrictLimit()
-  @Get('linkedin/start')
-  @ApiOperation({ summary: 'Redirect to LinkedIn' })
-  async linkedInStart(
-    @Query('challenge', new ZodValidationPipe(LinkedInChallengeSchema)) challenge: string,
+  @Get(':provider/start')
+  @ApiOperation({ summary: 'Redirect to Google or LinkedIn' })
+  async socialStart(
+    @Param('provider', new ParseEnumPipe(SocialProviderSchema.enum)) provider: SocialProvider,
+    @Query('challenge', new ZodValidationPipe(SocialChallengeSchema)) challenge: string,
     @Res() res: Response,
   ): Promise<void> {
-    res.redirect(await this.linkedIn.start(challenge));
+    res.redirect(await this.social.start(provider, challenge));
   }
 
   @Public()
   @StrictLimit()
-  @Get('linkedin/callback')
-  @ApiOperation({ summary: 'LinkedIn redirect target; returns the user to the app' })
-  async linkedInCallback(
+  @Get(':provider/callback')
+  @ApiOperation({ summary: 'Google or LinkedIn redirect target; returns the user to the app' })
+  async socialCallback(
+    @Param('provider', new ParseEnumPipe(SocialProviderSchema.enum)) provider: SocialProvider,
     @Query('code') code: unknown,
     @Query('state') state: unknown,
     @Res() res: Response,
   ): Promise<void> {
-    res.redirect(await this.linkedIn.callback({ code, state }));
+    res.redirect(await this.social.callback(provider, { code, state }));
   }
 
   @Public()
   @StrictLimit()
-  @Post('linkedin/exchange')
+  @Post('social/exchange')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Exchange the LinkedIn one-time code for a session' })
-  @ExampleBody('linkedInExchange')
-  async linkedInExchange(
-    @Body(new ZodValidationPipe(LinkedInExchangeSchema)) dto: LinkedInExchangeDto,
+  @ApiOperation({ summary: 'Exchange the one-time code from the redirect for a session' })
+  @ExampleBody('socialExchange')
+  async socialExchange(
+    @Body(new ZodValidationPipe(SocialExchangeSchema)) dto: SocialExchangeDto,
   ): Promise<ApiResponse<AuthSession>> {
-    return { success: true, data: await this.linkedIn.exchange(dto), error: null };
+    return { success: true, data: await this.social.exchange(dto), error: null };
   }
 }

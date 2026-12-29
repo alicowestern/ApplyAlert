@@ -8,7 +8,7 @@ ApplyAlert is operated by [name or company], [address]. Contact: [email].
 
 ## What we store
 
-- **Account:** your email address and a one-way hash of your password. If you use LinkedIn: your LinkedIn identifier, name and email address.
+- **Account:** your email address and a one-way hash of your password. If you use Google or LinkedIn: your identifier there, your name and email address.
 - **Your content:** opportunities, deadlines, notes, and the links, text, images and PDFs you import.
 - **Technical data:** our servers process your IP address to operate the service and limit abuse.
 

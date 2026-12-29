@@ -35,7 +35,7 @@ export const BODY_EXAMPLES = {
   deleteAccount: { password: 'your-password' },
   passwordResetRequest: { email: 'you@example.com' },
   passwordResetConfirm: { email: 'you@example.com', code: '12345678', password: 'choose-a-password' },
-  linkedInExchange: { code: 'one-time-code-from-the-redirect', verifier: 'v'.repeat(43) },
+  socialExchange: { code: 'one-time-code-from-the-redirect', verifier: 'v'.repeat(43) },
   createOpportunity: {
     ...details,
     status: 'SAVED',
