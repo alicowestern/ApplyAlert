@@ -2,7 +2,7 @@
 
 const OPERATOR = 'Alem Desta';
 const COUNTRY = 'Ethiopia';
-const EMAIL = 'alicox2024@gmail.com';
+const EMAIL = 'applyalert.help@gmail.com';
 const UPDATED = '30 December 2026';
 
 const mail = `<a href="mailto:${EMAIL}">${EMAIL}</a>`;
