@@ -78,6 +78,7 @@ export const PRIVACY_PAGE = page(
 <ul>
 <li>To sign you in, save your opportunities and show them on your phones.</li>
 <li>To find deadlines: what you import is sent to Google's Gemini AI. We use its free service, so Google may use this content to improve its products, and people at Google may read it. <strong>Don't import passports, bank papers or other private documents.</strong></li>
+<li>To email you a code when you ask to reset your password.</li>
 </ul>
 <p>We use your Google name and email address only for your ApplyAlert account. We don't send them to the AI, use them for advertising or sell them.</p>
 
@@ -85,7 +86,7 @@ export const PRIVACY_PAGE = page(
 <ul>
 <li>Render runs our server, in Frankfurt, Germany.</li>
 <li>Neon hosts our database.</li>
-<li>Google provides the AI and Google sign-in.</li>
+<li>Google provides the AI and Google sign-in, and sends our emails.</li>
 </ul>
 <p>The connection between the app and our server is encrypted.</p>
 

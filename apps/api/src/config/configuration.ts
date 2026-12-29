@@ -8,6 +8,9 @@ export const EnvSchema = z.object({
   CORS_ORIGIN: z.string().optional(),
   SMTP_URL: z.string().optional(),
   MAIL_FROM: z.string().optional(),
+  // Sends from a Gmail account instead of SMTP; see deploy/google-mail/Code.gs
+  MAIL_SCRIPT_URL: z.string().url().optional().or(z.literal('')),
+  MAIL_SCRIPT_KEY: z.string().optional(),
   // AI imports each user may run per 24 hours
   AI_DAILY_LIMIT: z.coerce.number().int().positive().default(30),
   // One of these turns on AI import; Gemini is used if both are set
@@ -36,6 +39,7 @@ export const EnvSchema = z.object({
     for (const key of s3) if (!env[key]) need(key, `File storage needs all of ${s3.join(', ')}`);
   }
   if (env.SMTP_URL && !env.MAIL_FROM) need('MAIL_FROM', 'Required when SMTP_URL is set');
+  if (env.MAIL_SCRIPT_URL && !env.MAIL_SCRIPT_KEY) need('MAIL_SCRIPT_KEY', 'Required when MAIL_SCRIPT_URL is set');
 });
 
 export type EnvConfig = z.infer<typeof EnvSchema>;
