@@ -137,7 +137,7 @@ Centralized design tokens in `theme/tokens.ts`:
 - **Radius**: Consistent border radius tokens
 - **Shadows**: Three elevation levels
 
-Light mode first. Dark mode can be added by creating an alternative token set.
+The app follows the phone's light or dark mode. Both token sets are in `apps/mobile/src/theme/tokens.ts`; the fonts (Bricolage Grotesque and Figtree, SIL Open Font License) are in `apps/mobile/android/app/src/main/assets/fonts`.
 
 ## Testing Strategy
 

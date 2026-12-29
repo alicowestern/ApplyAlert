@@ -5,8 +5,9 @@
  */
 
 import React from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useAppTheme } from '../../hooks/useAppTheme';
 import { QueryProvider } from './QueryProvider';
 
 interface AppProvidersProps {
@@ -14,10 +15,14 @@ interface AppProvidersProps {
 }
 
 export function AppProviders({ children }: AppProvidersProps) {
+  const { colors, isDark } = useAppTheme();
+  const base = isDark ? DarkTheme : DefaultTheme;
+  // The colour behind screens while they slide in
+  const theme = { ...base, colors: { ...base.colors, background: colors.background, card: colors.surfaceElevated } };
   return (
     <SafeAreaProvider>
       <QueryProvider>
-        <NavigationContainer>{children}</NavigationContainer>
+        <NavigationContainer theme={theme}>{children}</NavigationContainer>
       </QueryProvider>
     </SafeAreaProvider>
   );

@@ -1,5 +1,6 @@
 import React from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react-native';
+import { BackHandler } from 'react-native';
+import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { greeting, HomeScreen } from '../src/features/home/screens/HomeScreen';
@@ -82,7 +83,7 @@ describe('HomeScreen', () => {
     expect(mockProps.navigation.navigate).toHaveBeenCalledWith('AddOpportunity', { screen: 'AddMain' });
   });
 
-  it('puts the closest deadline on top and groups the rest', () => {
+  it('shows the closest deadline first, any other when chosen, and finds by name', () => {
     const inDays = (days: number) => {
       const date = new Date();
       date.setDate(date.getDate() + days);
@@ -109,13 +110,31 @@ describe('HomeScreen', () => {
 
     renderWithProviders(<HomeScreen {...mockProps} />);
     const card = within(screen.getByTestId('next-deadline'));
-    expect(card.getByText('2 days left')).toBeTruthy();
+    expect(card.getByLabelText('2 days left')).toBeTruthy();
     expect(card.getByText('Closest grant')).toBeTruthy();
     expect(screen.getAllByText('Closest grant')).toHaveLength(1);
     expect(screen.queryByText('Skipped grant')).toBeNull();
-    for (const text of ['Needs attention', 'Missed grant', 'This week', 'Second grant', 'Later', 'Later grant']) {
+    for (const text of ['3 deadlines ahead, 2 of them this week', 'Needs attention', 'Missed grant', 'Also tracking', 'Second grant', '5 days', 'Later grant']) {
       expect(screen.getByText(text)).toBeTruthy();
     }
-    expect(screen.getAllByText(/^Grant ·/)).toHaveLength(3);
+
+    fireEvent.press(screen.getByTestId('pin-Later grant'));
+    expect(card.getByLabelText('30 days left')).toBeTruthy();
+    expect(card.getByText('Later grant')).toBeTruthy();
+    expect(card.queryByText('Closest grant')).toBeNull();
+    fireEvent.press(screen.getByTestId('continue'));
+    expect(mockProps.navigation.navigate).toHaveBeenCalledWith('OpportunityDetail', { id: 'Later grant' });
+
+    const onBack = jest.spyOn(BackHandler, 'addEventListener');
+    fireEvent.press(screen.getByTestId('home-search'));
+    fireEvent.changeText(screen.getByTestId('home-search-field'), 'missed');
+    expect(screen.getByText('Missed grant')).toBeTruthy();
+    expect(screen.queryByText('Later grant')).toBeNull();
+
+    // The phone's back button closes the search and leaves the app alone
+    const [, pressBack] = onBack.mock.calls[onBack.mock.calls.length - 1];
+    act(() => expect(pressBack()).toBe(true));
+    expect(screen.queryByTestId('home-search-field')).toBeNull();
+    onBack.mockRestore();
   });
 });

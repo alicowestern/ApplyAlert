@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { AppState, ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
-import { ChevronLeft } from 'lucide-react-native';
+import { Card } from '../../../components/Card';
 import { ScreenContainer } from '../../../components/ScreenContainer';
+import { ScreenHeader } from '../../../components/ScreenHeader';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import type { SettingsStackScreenProps } from '../../../app/navigation/types';
@@ -32,20 +33,16 @@ export function ReminderSettingsScreen({ navigation }: SettingsStackScreenProps<
   return (
     <ScreenContainer testID="reminder-settings-screen">
       <ScrollView contentContainerStyle={styles.content}>
-        <TouchableOpacity style={styles.back} onPress={() => navigation.goBack()} accessibilityRole="button">
-          <ChevronLeft size={20} color={theme.colors.primary[500]} />
-          <Typography variant="body" color={theme.colors.primary[500]}>Back</Typography>
-        </TouchableOpacity>
-        <Typography variant="heading1">Reminders</Typography>
-        <Typography variant="body" color={theme.colors.textSecondary} style={styles.description}>
-          We remind you 30, 14, 7, 3 and 1 day before each deadline, and on the day itself. Reminders stop when
-          you mark an opportunity as applied.
-        </Typography>
+        <ScreenHeader
+          title="Reminders"
+          description="We remind you 2 weeks, 1 week, 3 days and 1 day before each deadline, and on the day itself. You can choose other days on each opportunity. Reminders stop when you mark it as applied."
+          onBack={() => navigation.goBack()}
+        />
 
         {enabled && !allowed && (
           <TouchableOpacity
             accessibilityRole="button"
-            style={[styles.warning, { borderColor: theme.colors.error }]}
+            style={[styles.warning, { backgroundColor: theme.colors.errorSurface }]}
             onPress={() => { openNotificationSettings(); }}
           >
             <Typography variant="body" color={theme.colors.error}>
@@ -54,18 +51,20 @@ export function ReminderSettingsScreen({ navigation }: SettingsStackScreenProps<
           </TouchableOpacity>
         )}
 
-        <View style={styles.switchRow}>
-          <Typography variant="body">Deadline reminders</Typography>
+        <Card style={styles.switchRow}>
+          <Typography variant="subtitle">Deadline reminders</Typography>
           <Switch
             accessibilityLabel="Deadline reminders"
             value={enabled}
             onValueChange={(value) => setReminderPreferences({ enabled: value })}
+            trackColor={{ true: theme.colors.primary[300], false: theme.colors.track }}
+            thumbColor={enabled ? theme.colors.primary[600] : theme.colors.control}
           />
-        </View>
+        </Card>
 
         {enabled && (
           <>
-            <Typography variant="label" style={styles.timeLabel}>Time of day</Typography>
+            <Typography variant="heading3" style={styles.timeLabel}>Time of day</Typography>
             <View style={styles.hours}>
               {HOURS.map((value) => {
                 const selected = value === hour;
@@ -77,13 +76,12 @@ export function ReminderSettingsScreen({ navigation }: SettingsStackScreenProps<
                     style={[
                       styles.hour,
                       {
-                        borderColor: selected ? theme.colors.primary[600] : theme.colors.border,
-                        backgroundColor: selected ? theme.colors.primary[600] : theme.colors.surfaceElevated,
+                        backgroundColor: selected ? theme.colors.selected : theme.colors.surfaceElevated,
                       },
                     ]}
                     onPress={() => setReminderPreferences({ hour: value })}
                   >
-                    <Typography variant="body" color={selected ? '#FFFFFF' : theme.colors.textPrimary}>
+                    <Typography variant="subtitle" color={selected ? theme.colors.onSelected : theme.colors.textPrimary}>
                       {label(value)}
                     </Typography>
                   </TouchableOpacity>
@@ -98,12 +96,10 @@ export function ReminderSettingsScreen({ navigation }: SettingsStackScreenProps<
 }
 
 const styles = StyleSheet.create({
-  content: { paddingVertical: 16 },
-  back: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
-  description: { marginTop: 8, marginBottom: 24 },
-  warning: { borderWidth: 1, borderRadius: 8, padding: 12, marginBottom: 16 },
-  switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 48 },
-  timeLabel: { marginTop: 24, marginBottom: 8 },
+  content: { paddingBottom: 24 },
+  warning: { borderRadius: 16, padding: 16, marginBottom: 16 },
+  switchRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  timeLabel: { marginTop: 24, marginBottom: 10, paddingHorizontal: 6 },
   hours: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  hour: { borderWidth: 1, borderRadius: 8, paddingHorizontal: 16, minHeight: 48, justifyContent: 'center' },
+  hour: { borderRadius: 16, paddingHorizontal: 18, minHeight: 48, justifyContent: 'center' },
 });

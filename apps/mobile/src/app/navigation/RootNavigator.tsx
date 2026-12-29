@@ -8,9 +8,8 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { StyleSheet } from 'react-native';
 import { useAppTheme } from '../../hooks/useAppTheme';
-import { Home, PlusCircle, Inbox, Settings } from 'lucide-react-native';
+import { getFocusedRouteNameFromRoute, type RouteProp } from '@react-navigation/native';
 
 // Screens
 import { HomeScreen } from '../../features/home/screens/HomeScreen';
@@ -29,8 +28,10 @@ import { ReminderSettingsScreen } from '../../features/settings/screens/Reminder
 import { DeleteAccountScreen } from '../../features/settings/screens/DeleteAccountScreen';
 import { ReminderCoordinator } from '../../services/notifications/ReminderCoordinator';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { WidgetLinkCoordinator } from '../../services/WidgetLinkCoordinator';
 import { ShareImportCoordinator } from '../../services/sharing/ShareImportCoordinator';
 
+import { AddIcon, ApplicationsIcon, HomeIcon, SettingsIcon } from './TabIcons';
 import type { RootTabParamList, HomeStackParamList, AddStackParamList, ApplicationsStackParamList, SettingsStackParamList } from './types';
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
@@ -38,19 +39,6 @@ const HomeStack = createNativeStackNavigator<HomeStackParamList>();
 const AddStack = createNativeStackNavigator<AddStackParamList>();
 const ApplicationsStack = createNativeStackNavigator<ApplicationsStackParamList>();
 const SettingsStack = createNativeStackNavigator<SettingsStackParamList>();
-
-function HomeIcon({ color, size }: { color: string; size: number }) {
-  return <Home color={color} size={size} />;
-}
-function AddIcon({ color, size }: { color: string; size: number }) {
-  return <PlusCircle color={color} size={size} />;
-}
-function ApplicationsIcon({ color, size }: { color: string; size: number }) {
-  return <Inbox color={color} size={size} />;
-}
-function SettingsIcon({ color, size }: { color: string; size: number }) {
-  return <Settings color={color} size={size} />;
-}
 
 function HomeStackNavigator() {
   return (
@@ -96,6 +84,9 @@ function SettingsStackNavigator() {
   );
 }
 
+/** These have their own main action at the bottom instead of the tab bar. */
+const WITHOUT_TAB_BAR = ['OpportunityDetail', 'ImportProcessing', 'ReviewOpportunity'];
+
 export function RootNavigator() {
   const theme = useAppTheme();
   // The phone's gesture bar or buttons are drawn over the bottom of the app
@@ -104,22 +95,23 @@ export function RootNavigator() {
   return (
     <>
     <Tab.Navigator
-      screenOptions={{
+      screenOptions={({ route }: { route: RouteProp<RootTabParamList> }) => ({
         headerShown: false,
         tabBarActiveTintColor: theme.colors.primary[500],
-        tabBarInactiveTintColor: theme.colors.textTertiary,
+        tabBarInactiveTintColor: theme.colors.textSecondary,
         tabBarStyle: {
           backgroundColor: theme.colors.surfaceElevated,
-          borderTopColor: theme.colors.border,
-          borderTopWidth: StyleSheet.hairlineWidth,
-          paddingBottom: 4 + bottom,
-          height: 56 + bottom,
+          borderTopWidth: 0,
+          paddingTop: 6,
+          paddingBottom: 6 + bottom,
+          height: 66 + bottom,
+          display: WITHOUT_TAB_BAR.includes(getFocusedRouteNameFromRoute(route) ?? '') ? 'none' : 'flex',
         },
         tabBarLabelStyle: {
-          fontSize: theme.typography.fontSize.xs,
-          fontWeight: theme.typography.fontWeight.medium,
+          ...theme.fonts.semiBold,
+          fontSize: 12,
         },
-      }}
+      })}
     >
       <Tab.Screen
         name="Home"
@@ -145,6 +137,7 @@ export function RootNavigator() {
     {/* Coordinator mounted here has access to global navigation state */}
     <ShareImportCoordinator />
     <ReminderCoordinator />
+    <WidgetLinkCoordinator />
     </>
   );
 }

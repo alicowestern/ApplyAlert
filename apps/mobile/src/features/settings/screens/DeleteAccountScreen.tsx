@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, TextInput, TouchableOpacity } from 'react-native';
-import { ChevronLeft } from 'lucide-react-native';
+import { Alert, ScrollView, StyleSheet } from 'react-native';
+import { Button } from '../../../components/Button';
 import { ScreenContainer } from '../../../components/ScreenContainer';
+import { ScreenHeader } from '../../../components/ScreenHeader';
+import { TextField } from '../../../components/TextField';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import type { SettingsStackScreenProps } from '../../../app/navigation/types';
@@ -39,53 +41,32 @@ export function DeleteAccountScreen({ navigation }: SettingsStackScreenProps<'De
   return (
     <ScreenContainer testID="delete-account-screen">
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <TouchableOpacity style={styles.back} onPress={() => navigation.goBack()} accessibilityRole="button">
-          <ChevronLeft size={20} color={theme.colors.primary[500]} />
-          <Typography variant="body" color={theme.colors.primary[500]}>Back</Typography>
-        </TouchableOpacity>
-        <Typography variant="heading1">Delete account</Typography>
-        <Typography variant="body" color={theme.colors.textSecondary} style={styles.description}>
-          This permanently deletes your account, opportunities, uploaded files and reminders.
-        </Typography>
+        <ScreenHeader
+          title="Delete account"
+          description="This permanently deletes your account, opportunities, uploaded files and reminders."
+          onBack={() => navigation.goBack()}
+        />
 
         {user?.hasPassword && (
-          <>
-            <Typography variant="label">Password</Typography>
-            <TextInput
-              testID="delete-password"
-              accessibilityLabel="Password"
-              style={[styles.input, { borderColor: theme.colors.border, color: theme.colors.textPrimary }]}
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="current-password"
-            />
-          </>
+          <TextField
+            testID="delete-password"
+            label="Password"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoCapitalize="none"
+            autoComplete="current-password"
+          />
         )}
         {error && (
-          <Typography variant="bodySmall" color={theme.colors.error} style={styles.error}>{error}</Typography>
+          <Typography variant="bodySmall" color={theme.colors.error}>{error}</Typography>
         )}
-        <TouchableOpacity
-          testID="delete-submit"
-          accessibilityRole="button"
-          style={[styles.button, { backgroundColor: theme.colors.error }, busy && styles.busy]}
-          onPress={confirm}
-          disabled={busy}
-        >
-          <Typography variant="body" color="#FFFFFF">{busy ? 'Deleting…' : 'Delete my account'}</Typography>
-        </TouchableOpacity>
+        <Button testID="delete-submit" variant="danger" title="Delete my account" onPress={confirm} busy={busy} />
       </ScrollView>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingVertical: 16 },
-  back: { flexDirection: 'row', alignItems: 'center', marginBottom: 16 },
-  description: { marginTop: 8, marginBottom: 24 },
-  input: { borderWidth: 1, borderRadius: 8, padding: 12, fontSize: 16, marginTop: 6, marginBottom: 16 },
-  error: { marginBottom: 12 },
-  button: { minHeight: 50, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
-  busy: { opacity: 0.6 },
+  content: { paddingBottom: 24, gap: 16 },
 });

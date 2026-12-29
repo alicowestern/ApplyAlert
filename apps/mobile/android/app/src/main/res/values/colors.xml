@@ -1,4 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#0D9580</color>
+    <color name="ic_launcher_background">#0A3A33</color>
+
+    <!-- Same as src/theme/tokens.ts -->
+    <color name="deadline_urgent">#FF9179</color>
+    <color name="deadline_soon">#FFC23C</color>
+    <color name="deadline_later">#7FE0C8</color>
+    <color name="widget_dark">#0A3A33</color>
+    <color name="widget_line">#2B6A5E</color>
+    <color name="widget_ink">#10231F</color>
+    <color name="widget_card">#FFFFFF</color>
+    <color name="widget_card_text">#10231F</color>
+    <color name="widget_card_muted">#48605A</color>
+    <color name="widget_card_icon">#0B7462</color>
+    <color name="window_background">#EDF3F1</color>
 </resources>

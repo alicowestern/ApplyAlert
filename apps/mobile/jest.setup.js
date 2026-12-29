@@ -30,7 +30,8 @@ jest.mock('react-native-notify-kit', () => {
     AlarmType: { SET_AND_ALLOW_WHILE_IDLE: 1 },
     AndroidImportance: { HIGH: 4 },
     AuthorizationStatus: { DENIED: 0, AUTHORIZED: 1 },
-    EventType: { PRESS: 1 },
+    AndroidStyle: { BIGTEXT: 1 },
+    EventType: { PRESS: 1, ACTION_PRESS: 2 },
     default: {
       createChannel: jest.fn(async () => 'channel'),
       createTriggerNotification: jest.fn(async (notification, trigger) => {
@@ -39,6 +40,7 @@ jest.mock('react-native-notify-kit', () => {
       }),
       getTriggerNotifications: jest.fn(async () => [...scheduled.values()]),
       cancelTriggerNotifications: jest.fn(async (ids) => ids.forEach((id) => scheduled.delete(id))),
+      cancelDisplayedNotification: jest.fn(async () => undefined),
       requestPermission: jest.fn(async () => ({ authorizationStatus: 1 })),
       getNotificationSettings: jest.fn(async () => ({ authorizationStatus: 1 })),
       getInitialNotification: jest.fn(async () => null),

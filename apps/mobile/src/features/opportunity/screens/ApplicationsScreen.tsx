@@ -1,157 +1,75 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, TouchableOpacity, ScrollView, ActivityIndicator } from 'react-native';
-import { ScreenContainer } from '../../../components/ScreenContainer';
-import { Typography } from '../../../components/Typography';
-import { OpportunityCard } from '../../../components/OpportunityCard';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
+import type { ApplicationStatus } from '@applyalert/contracts';
+import { FolderOpen } from 'lucide-react-native';
+import { CardList } from '../../../components/Card';
 import { EmptyState } from '../../../components/EmptyState';
+import { OpportunityRow } from '../../../components/OpportunityRow';
+import { ScreenContainer } from '../../../components/ScreenContainer';
+import { ScreenHeader } from '../../../components/ScreenHeader';
+import { SegmentedControl } from '../../../components/SegmentedControl';
+import { TextField } from '../../../components/TextField';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useOpportunitiesByStatus } from '../../../data/hooks/useOpportunityQueries';
-import type { ApplicationStatus } from '@applyalert/contracts';
+import { compareDeadlines } from '../../../domain/deadline-utils';
+import { matchesSearch } from '../../../domain/search';
 import type { ApplicationsStackScreenProps } from '../../../app/navigation/types';
-import { FolderOpen, Search } from 'lucide-react-native';
-import { TextInput } from 'react-native';
 
-const STATUS_TABS: Array<{ key: ApplicationStatus; label: string }> = [
-  { key: 'SAVED', label: 'Saved' },
-  { key: 'PREPARING', label: 'Preparing' },
-  { key: 'APPLIED', label: 'Applied' },
-];
+const TABS = [
+  { key: 'SAVED', label: 'Saved', empty: 'Nothing saved', hint: 'New opportunities start here.' },
+  { key: 'PREPARING', label: 'Preparing', empty: 'Nothing in progress', hint: 'Tick something off a checklist and it moves here.' },
+  { key: 'APPLIED', label: 'Applied', empty: 'No applications yet', hint: 'Mark an opportunity as applied and it moves here.' },
+] as const satisfies readonly { key: ApplicationStatus; label: string; empty: string; hint: string }[];
 
 export function ApplicationsScreen({ navigation }: ApplicationsStackScreenProps<'ApplicationsMain'>) {
-  const theme = useAppTheme();
-  const [activeTab, setActiveTab] = useState<ApplicationStatus>('SAVED');
-  const [searchQuery, setSearchQuery] = useState('');
-  
-  const { data: opportunities, isLoading } = useOpportunitiesByStatus(activeTab);
+  const { colors } = useAppTheme();
+  const [status, setStatus] = useState<(typeof TABS)[number]['key']>('SAVED');
+  const [search, setSearch] = useState('');
+  const { data, isLoading } = useOpportunitiesByStatus(status);
 
-  const filteredOpportunities = opportunities?.filter(opp => {
-    if (!searchQuery) return true;
-    const lowerQuery = searchQuery.toLowerCase();
-    return (
-      opp.title.toLowerCase().includes(lowerQuery) ||
-      (opp.organization && opp.organization.toLowerCase().includes(lowerQuery))
-    );
-  }) || [];
-
-  const handlePress = (id: string) => {
-    navigation.navigate('OpportunityDetail', { id });
-  };
+  const shown = (data ?? []).filter((o) => matchesSearch(o, search)).sort((a, b) => compareDeadlines(a.deadline, b.deadline));
+  const tab = TABS.find(({ key }) => key === status)!;
 
   return (
-    <ScreenContainer testID="applications-screen" noPadding>
-      <View style={[styles.header, { paddingHorizontal: theme.spacing.lg }]}>
-        <Typography variant="heading1">Applications</Typography>
+    <ScreenContainer testID="applications-screen">
+      <ScreenHeader title="Applications" />
+      <View style={styles.controls}>
+        <SegmentedControl
+          options={TABS.map(({ key, label }) => ({ key, label, testID: `tab-${key.toLowerCase()}` }))}
+          value={status}
+          onChange={setStatus}
+        />
+        <TextField
+          accessibilityLabel="Search by title or organization"
+          placeholder="Search title or organization"
+          value={search}
+          onChangeText={setSearch}
+          returnKeyType="search"
+        />
       </View>
-
-      <View style={[styles.tabs, { borderBottomColor: theme.colors.border, paddingHorizontal: theme.spacing.lg }]}>
-        {STATUS_TABS.map((tab) => {
-          const isActive = activeTab === tab.key;
-          return (
-            <TouchableOpacity
-              key={tab.key}
-              testID={`tab-${tab.key.toLowerCase()}`}
-              style={[
-                styles.tab,
-                isActive && styles.activeTab,
-                isActive && { borderBottomColor: theme.colors.primary[500] },
-              ]}
-              onPress={() => setActiveTab(tab.key)}
-            >
-              <Typography
-                variant="label"
-                color={isActive ? theme.colors.primary[500] : theme.colors.textSecondary}
-              >
-                {tab.label}
-              </Typography>
-            </TouchableOpacity>
-          );
-        })}
-      </View>
-
-      <View style={[styles.searchContainer, { paddingHorizontal: theme.spacing.lg }]}>
-        <View style={[styles.searchInputWrapper, { backgroundColor: theme.colors.surface, borderColor: theme.colors.border }]}>
-          <Search color={theme.colors.textTertiary} size={18} style={styles.searchIcon} />
-          <TextInput
-            style={[styles.searchInput, { color: theme.colors.textPrimary }]}
-            placeholder="Search title or organization..."
-            placeholderTextColor={theme.colors.textTertiary}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-        </View>
-      </View>
-
-      <View style={[styles.content, { paddingHorizontal: theme.spacing.lg }]}>
-        {isLoading ? (
-          <View style={styles.centerContent}>
-            <ActivityIndicator size="large" color={theme.colors.primary[500]} />
-          </View>
-        ) : filteredOpportunities.length > 0 ? (
-          <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-            {filteredOpportunities.map(opp => (
-              <OpportunityCard key={opp.id} opportunity={opp} onPress={() => handlePress(opp.id)} />
+      <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.list}>
+        {isLoading && <ActivityIndicator size="large" color={colors.primary[500]} style={styles.loading} />}
+        {shown.length > 0 && (
+          <CardList>
+            {shown.map((o) => (
+              <OpportunityRow key={o.id} opportunity={o} onPress={() => navigation.navigate('OpportunityDetail', { id: o.id })} />
             ))}
-          </ScrollView>
-        ) : (
-          <EmptyState 
-            title={searchQuery ? "No matches found" : `No ${activeTab.toLowerCase()} applications`} 
-            description={searchQuery ? "Try a different search term." : "Opportunities will appear here as you change their status."} 
-            IconComponent={FolderOpen} 
+          </CardList>
+        )}
+        {!isLoading && shown.length === 0 && (
+          <EmptyState
+            title={search ? 'Nothing found' : tab.empty}
+            description={search ? 'Try another word.' : tab.hint}
+            IconComponent={FolderOpen}
           />
         )}
-      </View>
+      </ScrollView>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  header: {
-    paddingTop: 16,
-    paddingBottom: 16,
-  },
-  tabs: {
-    flexDirection: 'row',
-    borderBottomWidth: 1,
-    marginBottom: 16,
-  },
-  tab: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 12,
-    borderBottomWidth: 2,
-    borderBottomColor: 'transparent',
-  },
-  activeTab: {
-    borderBottomWidth: 2,
-  },
-  searchContainer: {
-    marginBottom: 16,
-  },
-  searchInputWrapper: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    height: 40,
-  },
-  searchIcon: {
-    marginRight: 8,
-  },
-  searchInput: {
-    flex: 1,
-    height: '100%',
-    fontSize: 15,
-  },
-  content: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingBottom: 24,
-  },
-  centerContent: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
+  controls: { gap: 12, paddingBottom: 16 },
+  list: { paddingBottom: 24 },
+  loading: { paddingTop: 40 },
 });

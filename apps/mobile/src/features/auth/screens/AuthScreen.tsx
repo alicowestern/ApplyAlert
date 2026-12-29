@@ -4,13 +4,11 @@
 
 import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator,
   KeyboardAvoidingView,
   Linking,
   Platform,
   ScrollView,
   StyleSheet,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -21,7 +19,10 @@ import {
   PasswordResetRequestSchema,
   RegisterSchema,
 } from '@applyalert/validation';
+import { BrandIcon } from '../../../components/BrandIcon';
+import { Button } from '../../../components/Button';
 import { ScreenContainer } from '../../../components/ScreenContainer';
+import { TextField } from '../../../components/TextField';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { defaultApiClient } from '../../../data/services/api/ApiClient';
@@ -117,22 +118,14 @@ export function AuthScreen() {
     }
   };
 
-  const inputStyle = [
-    styles.input,
-    {
-      borderColor: theme.colors.border,
-      color: theme.colors.textPrimary,
-      backgroundColor: theme.colors.surfaceElevated,
-    },
-  ];
-
   return (
     <ScreenContainer testID="auth-screen">
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Typography variant="display" align="center" color={theme.colors.primary[600]}>
-            ApplyAlert
-          </Typography>
+          <View style={styles.brand}>
+            <BrandIcon size={72} />
+          </View>
+          <Typography variant="display" align="center">ApplyAlert</Typography>
           <Typography variant="body" align="center" color={theme.colors.textSecondary} style={styles.tagline}>
             See it. Save it. Apply on time.
           </Typography>
@@ -153,64 +146,58 @@ export function AuthScreen() {
             </Typography>
           )}
 
-          <Typography variant="label">Email</Typography>
-          <TextInput
-            testID="auth-email"
-            accessibilityLabel="Email"
-            style={inputStyle}
-            value={email}
-            onChangeText={setEmail}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete="email"
-            keyboardType="email-address"
-            editable={mode !== 'reset'}
-            placeholder="you@example.com"
-            placeholderTextColor={theme.colors.textTertiary}
-          />
+          <View style={styles.fields}>
+            <TextField
+              testID="auth-email"
+              label="Email"
+              value={email}
+              onChangeText={setEmail}
+              autoCapitalize="none"
+              autoCorrect={false}
+              autoComplete="email"
+              keyboardType="email-address"
+              editable={mode !== 'reset'}
+              placeholder="you@example.com"
+            />
 
-          {mode === 'reset' && (
-            <>
-              <Typography variant="label">Code</Typography>
-              <TextInput
+            {mode === 'reset' && (
+              <TextField
                 testID="auth-code"
-                accessibilityLabel="Code"
-                style={inputStyle}
+                label="Code"
                 value={code}
                 onChangeText={setCode}
                 keyboardType="number-pad"
                 autoComplete="one-time-code"
                 maxLength={8}
               />
-            </>
-          )}
+            )}
 
-          {mode !== 'forgot' && (
-          <>
-          <View style={styles.passwordLabel}>
-            <Typography variant="label">{mode === 'reset' ? 'New password' : 'Password'}</Typography>
-            <TouchableOpacity onPress={() => setShowPassword(!showPassword)} accessibilityRole="button" hitSlop={12}>
-              <Typography variant="label" color={theme.colors.primary[600]}>
-                {showPassword ? 'Hide' : 'Show'}
-              </Typography>
-            </TouchableOpacity>
+            {mode !== 'forgot' && (
+              <View>
+                <TextField
+                  testID="auth-password"
+                  label={mode === 'reset' ? 'New password' : 'Password'}
+                  accessibilityLabel="Password"
+                  value={password}
+                  onChangeText={setPassword}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete={isNewPassword ? 'new-password' : 'current-password'}
+                  onSubmitEditing={handleSubmit}
+                  placeholder={isNewPassword ? 'At least 8 characters' : undefined}
+                />
+                <TouchableOpacity
+                  style={styles.showPassword}
+                  onPress={() => setShowPassword(!showPassword)}
+                  accessibilityRole="button"
+                  hitSlop={12}
+                >
+                  <Typography variant="label" color={theme.colors.primary[600]}>{showPassword ? 'Hide' : 'Show'}</Typography>
+                </TouchableOpacity>
+              </View>
+            )}
           </View>
-          <TextInput
-            testID="auth-password"
-            accessibilityLabel="Password"
-            style={inputStyle}
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry={!showPassword}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoComplete={isNewPassword ? 'new-password' : 'current-password'}
-            onSubmitEditing={handleSubmit}
-            placeholder={isNewPassword ? 'At least 8 characters' : undefined}
-            placeholderTextColor={theme.colors.textTertiary}
-          />
-          </>
-          )}
 
           {mode === 'signIn' && providers.data?.passwordReset && (
             <TouchableOpacity
@@ -235,21 +222,7 @@ export function AuthScreen() {
             </Typography>
           )}
 
-          <TouchableOpacity
-            testID="auth-submit"
-            accessibilityRole="button"
-            style={[styles.button, { backgroundColor: theme.colors.primary[600] }, busy && styles.busy]}
-            onPress={handleSubmit}
-            disabled={busy}
-          >
-            {busy ? (
-              <ActivityIndicator color="#FFFFFF" />
-            ) : (
-              <Typography variant="body" color="#FFFFFF" style={styles.buttonText}>
-                {TEXT[mode].submit}
-              </Typography>
-            )}
-          </TouchableOpacity>
+          <Button testID="auth-submit" title={TEXT[mode].submit} onPress={handleSubmit} busy={busy} />
 
           {(mode === 'signIn' || mode === 'signUp') && providers.data?.linkedin && (
             <>
@@ -263,7 +236,7 @@ export function AuthScreen() {
                 onPress={() => run(startLinkedInSignIn)}
                 disabled={busy}
               >
-                <Typography variant="body" color="#FFFFFF" style={styles.buttonText}>
+                <Typography variant="button" color="#FFFFFF">
                   Continue with LinkedIn
                 </Typography>
               </TouchableOpacity>
@@ -276,7 +249,7 @@ export function AuthScreen() {
             style={styles.toggle}
             onPress={() => changeMode(mode === 'signIn' ? 'signUp' : 'signIn')}
           >
-            <Typography variant="body" align="center" color={theme.colors.primary[600]}>
+            <Typography variant="label" align="center" color={theme.colors.primary[600]}>
               {mode === 'signIn' && 'New here? Create an account'}
               {mode === 'signUp' && 'Already have an account? Sign in'}
               {(mode === 'forgot' || mode === 'reset') && 'Back to sign in'}
@@ -290,16 +263,16 @@ export function AuthScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  content: { flexGrow: 1, justifyContent: 'center', paddingVertical: 32 },
-  tagline: { marginTop: 4, marginBottom: 40 },
-  title: { marginBottom: 20 },
+  content: { flexGrow: 1, justifyContent: 'center', paddingVertical: 32, paddingHorizontal: 6 },
+  brand: { alignSelf: 'center', marginBottom: 14 },
+  tagline: { marginTop: 4, marginBottom: 36 },
+  title: { marginBottom: 16 },
   message: { marginBottom: 12 },
-  input: { borderWidth: 1, borderRadius: 8, padding: 12, fontSize: 16, marginTop: 6, marginBottom: 16 },
+  fields: { gap: 16, marginBottom: 20 },
+  showPassword: { position: 'absolute', right: 0, top: 0 },
   forgot: { alignSelf: 'flex-end', paddingBottom: 16 },
-  passwordLabel: { flexDirection: 'row', justifyContent: 'space-between' },
-  button: { minHeight: 50, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  button: { minHeight: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   busy: { opacity: 0.6 },
-  buttonText: { fontWeight: '600' },
   linkedIn: { backgroundColor: LINKEDIN_BLUE },
   or: { marginVertical: 12 },
   toggle: { paddingVertical: 20 },

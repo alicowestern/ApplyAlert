@@ -9,17 +9,21 @@
 import notifee, {
   AlarmType,
   AndroidImportance,
+  AndroidStyle,
   AuthorizationStatus,
   EventType,
   TriggerType,
   type Event,
   type TimestampTrigger,
 } from 'react-native-notify-kit';
+import { updateWidgets } from '../widgets';
 import { opportunityRepository } from '../../data/repository';
 import { useReminderStore } from '../../data/reminders/reminderStore';
-import { planReminders, type PlannedReminder } from '../../domain/reminder-plan';
+import { updateExtras, useExtrasStore } from '../../data/extras/extrasStore';
+import { planReminders, tonight, type PlannedReminder } from '../../domain/reminder-plan';
 
 const CHANNEL_ID = 'opportunity-reminders';
+const TONIGHT = 'tonight';
 
 let running: Promise<void> | null = null;
 let rerun = false;
@@ -50,7 +54,15 @@ async function reconcile(): Promise<void> {
   // A failed read must not look like "no opportunities" and cancel everything
   if (!stored.ok) return;
 
-  const plan = planReminders(stored.value, useReminderStore.getState().preferences);
+  // The widgets show the same opportunities, so they change at the same moments
+  updateWidgets(stored.value);
+
+  const plan = planReminders(
+    stored.value,
+    useReminderStore.getState().preferences,
+    new Date(),
+    useExtrasStore.getState().extras,
+  );
   if (plan.length > 0) await askForPermissionOnce();
 
   const scheduled = new Map(
@@ -85,7 +97,20 @@ async function schedule(reminder: PlannedReminder): Promise<void> {
       title: reminder.title,
       body: reminder.body,
       data: { opportunityId: reminder.opportunityId },
-      android: { channelId: CHANNEL_ID, smallIcon: 'ic_notification', pressAction: { id: 'default' } },
+      android: {
+        channelId: CHANNEL_ID,
+        smallIcon: 'ic_notification',
+        color: '#0B7462',
+        pressAction: { id: 'default' },
+        style: { type: AndroidStyle.BIGTEXT, text: reminder.body },
+        actions: [
+          {
+            title: reminder.hasChecklist ? 'Open checklist' : 'Open',
+            pressAction: { id: 'open', launchActivity: 'default' },
+          },
+          { title: 'Remind me tonight', pressAction: { id: TONIGHT } },
+        ],
+      },
     },
     {
       type: TriggerType.TIMESTAMP,
@@ -112,21 +137,39 @@ export async function areNotificationsAllowed(): Promise<boolean> {
 
 export const openNotificationSettings = () => notifee.openNotificationSettings();
 
-function handleEvent({ type, detail }: Event): void {
+export async function handleNotificationEvent({ type, detail }: Event): Promise<void> {
   const id = detail.notification?.data?.opportunityId;
-  if (type === EventType.PRESS && typeof id === 'string') {
+  if (typeof id !== 'string') return;
+  if (type === EventType.ACTION_PRESS && detail.pressAction?.id === TONIGHT) {
+    await remindTonight(id, detail.notification?.id);
+  } else if (type === EventType.PRESS || type === EventType.ACTION_PRESS) {
     useReminderStore.setState({ openedOpportunityId: id });
+    // Android removes a notification when it is tapped, but not when its button is
+    if (type === EventType.ACTION_PRESS && detail.notification?.id) {
+      await notifee.cancelDisplayedNotification(detail.notification.id);
+    }
   }
+}
+
+async function remindTonight(id: string, notificationId: string | undefined): Promise<void> {
+  const stored = await opportunityRepository.getById(id);
+  if (stored.ok && stored.value) {
+    updateExtras(id, { snoozedUntil: tonight(stored.value.deadline) });
+    await refreshReminders();
+  }
+  if (notificationId) await notifee.cancelDisplayedNotification(notificationId);
 }
 
 /** Must run at startup, outside React: Android may start only the JS for this. */
 export function registerNotificationHandlers(): void {
-  notifee.onBackgroundEvent(async (event) => handleEvent(event));
-  notifee.onForegroundEvent(handleEvent);
+  notifee.onBackgroundEvent(handleNotificationEvent);
+  notifee.onForegroundEvent((event) => {
+    handleNotificationEvent(event).catch((e) => console.warn('Could not handle a notification', e));
+  });
 }
 
 /** For a tap that started the app from scratch. */
 export async function checkInitialNotification(): Promise<void> {
   const initial = await notifee.getInitialNotification();
-  if (initial) handleEvent({ type: EventType.PRESS, detail: initial });
+  if (initial) await handleNotificationEvent({ type: EventType.PRESS, detail: { notification: initial.notification } });
 }

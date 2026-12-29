@@ -1,393 +1,276 @@
 import React from 'react';
-import { StyleSheet, View, ScrollView, ActivityIndicator, TouchableOpacity, Linking, Alert } from 'react-native';
-import { ScreenContainer } from '../../../components/ScreenContainer';
-import { Typography } from '../../../components/Typography';
-import { DeadlineBadge } from '../../../components/DeadlineBadge';
-import { StatusBadge } from '../../../components/StatusBadge';
-import { useAppTheme } from '../../../hooks/useAppTheme';
-import { useOpportunity } from '../../../data/hooks/useOpportunityQueries';
-import { useUpdateOpportunityStatus, useDeleteOpportunity } from '../../../data/hooks/useOpportunityMutations';
-import { classifyDeadline } from '../../../domain/deadline-classification';
-import { planReminders } from '../../../domain/reminder-plan';
-import { useReminderStore } from '../../../data/reminders/reminderStore';
-import { daysRemaining, formatLocalDate } from '../../../domain/deadline-utils';
-import { typeLabel } from '../../../domain/opportunity-type';
+import { ActivityIndicator, Alert, Linking, ScrollView, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Archive, Check, CheckCheck, ChevronLeft, Clock, ExternalLink, PencilLine, Share as ShareIcon, Trash2, type LucideIcon } from 'lucide-react-native';
 import type { ApplicationStatus } from '@applyalert/contracts';
-import type { HomeStackScreenProps, ApplicationsStackScreenProps } from '../../../app/navigation/types';
-import { ChevronLeft, ExternalLink, Link as LinkIcon, Trash2, Edit3, Briefcase, Building2, Clock, CheckCircle2, Archive } from 'lucide-react-native';
+import { Button } from '../../../components/Button';
+import { Card, CardList } from '../../../components/Card';
+import { deadlineText } from '../../../components/DeadlineBadge';
+import { ReminderDays } from '../../../components/ReminderDays';
+import { ScreenContainer } from '../../../components/ScreenContainer';
+import { StickyFooter } from '../../../components/StickyFooter';
+import { Typography } from '../../../components/Typography';
+import { useAppTheme } from '../../../hooks/useAppTheme';
+import { checklistOf, updateExtras, useExtrasStore } from '../../../data/extras/extrasStore';
+import { useOpportunity } from '../../../data/hooks/useOpportunityQueries';
+import { useDeleteOpportunity, useUpdateOpportunityStatus } from '../../../data/hooks/useOpportunityMutations';
+import { useReminderStore } from '../../../data/reminders/reminderStore';
+import { itemsLeft, parseSummary, type ChecklistItem } from '../../../domain/checklist';
+import { deadlineDay, deadlineTone, shortDate, weekday } from '../../../domain/deadline-display';
+import { daysRemaining, isActionableDeadline } from '../../../domain/deadline-utils';
+import { typeLabel } from '../../../domain/opportunity-type';
+import { planReminders, REMINDER_DAYS } from '../../../domain/reminder-plan';
+import type { ApplicationsStackScreenProps, HomeStackScreenProps } from '../../../app/navigation/types';
+import { Checklist } from '../components/Checklist';
 
-type Props = (HomeStackScreenProps<'OpportunityDetail'> | ApplicationsStackScreenProps<'OpportunityDetail'>);
+type Props = HomeStackScreenProps<'OpportunityDetail'> | ApplicationsStackScreenProps<'OpportunityDetail'>;
 
 export function OpportunityDetailScreen({ route, navigation }: Props) {
   const { id } = route.params;
-  const theme = useAppTheme();
-  
+  const { colors, fonts, radius } = useAppTheme();
+  const { top } = useSafeAreaInsets();
   const { data: opportunity, isLoading } = useOpportunity(id);
   const updateStatus = useUpdateOpportunityStatus();
   const deleteOpportunity = useDeleteOpportunity();
-  const reminderPreferences = useReminderStore((state) => state.preferences);
-  const nextReminder = opportunity ? planReminders([opportunity], reminderPreferences)[0] : undefined;
+  const preferences = useReminderStore((s) => s.preferences);
+  const allExtras = useExtrasStore((s) => s.extras);
 
-  if (!isLoading && !opportunity) {
-    return (
-      <ScreenContainer>
-        <TouchableOpacity style={styles.centerContent} onPress={() => navigation.goBack()} accessibilityRole="button">
-          <Typography variant="body">This opportunity no longer exists. Tap to go back.</Typography>
-        </TouchableOpacity>
-      </ScreenContainer>
-    );
-  }
   if (isLoading || !opportunity) {
     return (
       <ScreenContainer>
-        <View style={styles.centerContent}>
-          <ActivityIndicator size="large" color={theme.colors.primary[500]} />
+        <View style={styles.center}>
+          {isLoading ? (
+            <ActivityIndicator size="large" color={colors.primary[500]} />
+          ) : (
+            <>
+              <Typography variant="body" align="center">This opportunity no longer exists.</Typography>
+              <Button title="Go back" onPress={() => navigation.goBack()} />
+            </>
+          )}
         </View>
       </ScreenContainer>
     );
   }
 
-  const handleStatusChange = (newStatus: ApplicationStatus) => {
+  const { deadline, status } = opportunity;
+  const waiting = status === 'SAVED' || status === 'PREPARING';
+  const tone = colors.deadline[waiting ? deadlineTone(deadline) : 'neutral'];
+  const day = deadlineDay(deadline);
+  const days = daysRemaining(deadline);
+  const summary = parseSummary(opportunity.summary);
+  const extras = allExtras[id];
+  const checklist = checklistOf(opportunity, extras);
+  const allDone = itemsLeft(checklist) === 0;
+  const nextReminder = planReminders([opportunity], preferences, new Date(), allExtras)[0];
+  const url = opportunity.applicationUrl;
+
+  const changeStatus = (newStatus: ApplicationStatus) =>
     updateStatus.mutate(
       { id, status: newStatus },
       {
         onSuccess: () => {
-          if (newStatus === 'APPLIED') {
-            Alert.alert("Success!", "You've successfully marked this as applied. Great job!");
-          }
-        }
-      }
+          if (newStatus === 'APPLIED') Alert.alert('Well done!', 'Marked as applied. We stop reminding you about it.');
+        },
+        onError: (e) => Alert.alert('Could not save', e.message),
+      },
     );
+  const changeChecklist = (items: ChecklistItem[]) => {
+    updateExtras(id, { checklist: items });
+    // Ticking something off means the work has started
+    if (status === 'SAVED' && items.some((item) => item.done)) changeStatus('PREPARING');
   };
-
-  const handleArchive = () => {
-    Alert.alert(
-      "Archive Opportunity",
-      "Archive this opportunity? It will be removed from your active lists.",
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Archive", 
-          onPress: () => handleStatusChange('ARCHIVED')
-        }
-      ]
-    );
+  const confirmArchive = () =>
+    Alert.alert('Archive this opportunity?', 'It moves out of your lists. You can still find it in Settings.', [
+      { text: 'Cancel', style: 'cancel' },
+      { text: 'Archive', onPress: () => changeStatus('ARCHIVED') },
+    ]);
+  const confirmDelete = () =>
+    Alert.alert('Delete this opportunity?', 'This cannot be undone.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Delete',
+        style: 'destructive',
+        onPress: () => deleteOpportunity.mutate(id, { onSuccess: () => navigation.goBack() }),
+      },
+    ]);
+  const share = () => {
+    const closes = day && `Closes ${weekday(day)}, ${shortDate(day)}`;
+    Share.share({ message: [opportunity.title, opportunity.organization, closes, url].filter(Boolean).join('\n') }).catch(() => undefined);
   };
-
-  const handleDelete = () => {
-    Alert.alert(
-      "Delete Opportunity",
-      "Are you sure you want to permanently delete this opportunity?",
-      [
-        { text: "Cancel", style: "cancel" },
-        { 
-          text: "Delete", 
-          style: "destructive", 
-          onPress: () => {
-            deleteOpportunity.mutate(id, {
-              onSuccess: () => navigation.goBack()
-            });
-          }
-        }
-      ]
-    );
-  };
-
   const openUrl = () => {
-    if (opportunity.applicationUrl) {
-      Linking.openURL(opportunity.applicationUrl).catch(() => {
-        Alert.alert("Error", "Could not open URL");
-      });
-    }
+    if (url) Linking.openURL(url).catch(() => Alert.alert('Could not open the page', url));
   };
 
-  const urgency = classifyDeadline(opportunity.deadline);
-  const days = daysRemaining(opportunity.deadline);
-  
-  const isApplied = opportunity.status === 'APPLIED';
-  const isArchived = opportunity.status === 'ARCHIVED';
+  let closes: string | null = null;
+  if (day) closes = `${days !== null && days < 0 ? 'Closed' : 'Closes'} ${weekday(day)}, ${shortDate(day)}${deadline.localTime ? `, ${deadline.localTime.slice(0, 5)}` : ''}`;
+  if (status === 'APPLIED' && opportunity.appliedAt) closes = `Applied ${shortDate(new Date(opportunity.appliedAt))}`;
+
+  const markApplied = () => changeStatus('APPLIED');
+  // One main action: open the page while there is work to do, then mark it as applied
+  const applyIsNext = waiting && (allDone || !url);
 
   return (
-    <ScreenContainer>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <View style={styles.topBar}>
-          <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-            <ChevronLeft size={24} color={theme.colors.textPrimary} />
-          </TouchableOpacity>
-          <View style={styles.topActions}>
-            <TouchableOpacity 
-              style={styles.iconButton} 
-              onPress={() => (navigation as any).navigate('EditOpportunity', { id })}
-            >
-              <Edit3 size={20} color={theme.colors.textSecondary} />
-            </TouchableOpacity>
-            {!isArchived && (
-              <TouchableOpacity style={styles.iconButton} onPress={handleArchive}>
-                <Archive size={20} color={theme.colors.textSecondary} />
-              </TouchableOpacity>
+    <View style={[styles.screen, { backgroundColor: colors.background }]} testID="opportunity-detail-screen">
+      <View style={[styles.bar, { paddingTop: top + 4, backgroundColor: tone.header }]}>
+        <TouchableOpacity style={styles.icon} onPress={() => navigation.goBack()} accessibilityRole="button" accessibilityLabel="Back">
+          <ChevronLeft size={26} color={colors.textPrimary} />
+        </TouchableOpacity>
+        <TouchableOpacity style={styles.icon} onPress={share} accessibilityRole="button" accessibilityLabel="Share">
+          <ShareIcon size={23} color={colors.textPrimary} />
+        </TouchableOpacity>
+      </View>
+      <ScrollView showsVerticalScrollIndicator={false} overScrollMode="never" keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}>
+        <View style={[styles.header, { backgroundColor: tone.header, borderBottomLeftRadius: radius.xl, borderBottomRightRadius: radius.xl }]}>
+          <View style={styles.headerRow}>
+            <View style={styles.headerTexts}>
+              <Typography variant="heading1" accessibilityRole="header">{opportunity.title}</Typography>
+              <Typography variant="body" color={tone.headerMuted}>{opportunity.organization ?? typeLabel(opportunity.opportunityType)}</Typography>
+              {closes && <Typography variant="body" color={tone.headerMuted}>{closes}</Typography>}
+            </View>
+            {waiting && days !== null && days > 0 && (
+              <View style={[styles.tile, { backgroundColor: tone.tile }]} accessible>
+                <Typography color={tone.onTile} style={[fonts.headingHeavy, styles.days]} allowFontScaling={false}>{days}</Typography>
+                <Typography variant="label" color={tone.onTile} maxFontSizeMultiplier={1.2}>{days === 1 ? 'day left' : 'days left'}</Typography>
+              </View>
             )}
-            <TouchableOpacity style={styles.iconButton} onPress={handleDelete}>
-              <Trash2 size={20} color={theme.colors.urgency.critical} />
-            </TouchableOpacity>
+            {waiting && !(days !== null && days > 0) && (
+              <View style={[styles.tile, { backgroundColor: tone.tile }]}>
+                <Typography variant="heading3" color={tone.onTile} align="center" maxFontSizeMultiplier={1.2}>{deadlineText(deadline)}</Typography>
+              </View>
+            )}
+            {status === 'APPLIED' && (
+              <View style={[styles.tile, { backgroundColor: colors.primary[600] }]}>
+                <Check size={40} strokeWidth={3} color={colors.textInverse} />
+                <Typography variant="label" color={colors.textInverse}>Applied</Typography>
+              </View>
+            )}
           </View>
         </View>
 
-        {/* HEADER SECTION */}
-        <View style={styles.header}>
-          <Typography variant="heading1" style={styles.title}>{opportunity.title}</Typography>
-          
-          <View style={styles.metadataRow}>
-            {opportunity.organization && (
-              <View style={styles.metadataItem}>
-                <Building2 size={16} color={theme.colors.textSecondary} style={styles.icon} />
-                <Typography variant="body" color={theme.colors.textSecondary}>
-                  {opportunity.organization}
+        <View style={styles.content}>
+          {waiting && <Checklist items={checklist} onChange={changeChecklist} />}
+
+          {deadline.evidence && deadline.confidence !== null && deadline.confidence < 1 && (
+            <Section title="Where the deadline comes from">
+              <Card>
+                <Typography variant="body">{`“${deadline.evidence}”`}</Typography>
+                <Typography variant="bodySmall" color={colors.textSecondary} style={styles.below}>
+                  AI found this in your content. Check the application page to be sure.
+                </Typography>
+              </Card>
+            </Section>
+          )}
+
+          {summary.eligibility.length > 0 && (
+            <Section title="Who can apply">
+              <Card style={styles.lines}>
+                {summary.eligibility.map((item) => (
+                  <View key={item} style={styles.bullet}>
+                    <View style={[styles.dot, { backgroundColor: colors.primary[600] }]} />
+                    <Typography variant="body" style={styles.flex}>{item}</Typography>
+                  </View>
+                ))}
+              </Card>
+            </Section>
+          )}
+
+          {(summary.text !== '' || opportunity.location || opportunity.funding?.details) && (
+            <Section title="About">
+              <Card style={styles.lines}>
+                {summary.text !== '' && <Typography variant="body">{summary.text}</Typography>}
+                {opportunity.location && <Fact label="Location" value={opportunity.location} />}
+                {opportunity.funding?.details && <Fact label="Funding" value={opportunity.funding.details} />}
+              </Card>
+            </Section>
+          )}
+
+          {waiting && isActionableDeadline(deadline) && (
+            <View style={styles.section}>
+              <ReminderDays value={extras?.reminderDays ?? REMINDER_DAYS} onChange={(reminderDays) => updateExtras(id, { reminderDays })} />
+              <View style={styles.reminder}>
+                <Clock size={16} color={colors.textSecondary} />
+                <Typography variant="bodySmall" color={colors.textSecondary} style={styles.flex}>
+                  {nextReminder && `Next reminder: ${new Date(nextReminder.timestamp).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`}
+                  {!nextReminder && (preferences.enabled ? 'No more reminders for this deadline.' : 'Reminders are turned off in Settings.')}
                 </Typography>
               </View>
-            )}
-            <View style={styles.metadataItem}>
-              <Briefcase size={16} color={theme.colors.textSecondary} style={styles.icon} />
-              <Typography variant="body" color={theme.colors.textSecondary}>
-                {typeLabel(opportunity.opportunityType)}
-              </Typography>
             </View>
-          </View>
+          )}
 
-          <View style={styles.badges}>
-            <StatusBadge status={opportunity.status} />
-          </View>
+          <CardList>
+            {waiting && !applyIsNext && <Action Icon={CheckCheck} title="Mark as applied" onPress={markApplied} />}
+            {applyIsNext && url && <Action Icon={ExternalLink} title="Open application page" onPress={openUrl} />}
+            <Action
+              Icon={PencilLine}
+              title="Edit details"
+              onPress={() => (navigation as HomeStackScreenProps<'OpportunityDetail'>['navigation']).navigate('EditOpportunity', { id })}
+            />
+            {status !== 'ARCHIVED' && <Action Icon={Archive} title="Archive" onPress={confirmArchive} />}
+            <Action Icon={Trash2} title="Delete" color={colors.error} onPress={confirmDelete} />
+          </CardList>
         </View>
-
-        {/* DEADLINE SECTION */}
-        <View style={[styles.cardSection, { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.border }]}>
-          <Typography variant="heading3" style={styles.sectionTitle}>Deadline</Typography>
-          
-          {isApplied ? (
-            <View style={styles.appliedState}>
-              <CheckCircle2 size={24} color={theme.colors.success} style={styles.icon} />
-              <Typography variant="body" color={theme.colors.success}>
-                Applied on {opportunity.appliedAt ? new Date(opportunity.appliedAt).toLocaleDateString() : 'time'}
-              </Typography>
-            </View>
-          ) : (
-            <>
-              <View style={styles.deadlineInfoRow}>
-                <DeadlineBadge urgency={urgency} daysRemaining={days} />
-                {opportunity.deadline.localDate && (
-                  <Typography variant="body" color={theme.colors.textSecondary} style={styles.deadlineDateText}>
-                    {formatLocalDate(opportunity.deadline.localDate)}{opportunity.deadline.localTime ? `, ${opportunity.deadline.localTime.slice(0, 5)}` : ''}
-                  </Typography>
-                )}
-              </View>
-              {opportunity.deadline.confidence !== null && opportunity.deadline.confidence < 1 && (
-                <View style={[styles.confidenceBox, { backgroundColor: theme.colors.neutral[50] }]}>
-                  <Typography variant="caption" color={theme.colors.textSecondary}>
-                    Extracted deadline. Please verify accuracy.
-                  </Typography>
-                  {opportunity.deadline.evidence && (
-                    <Typography variant="caption" color={theme.colors.textTertiary} style={styles.evidenceText}>
-                      "{opportunity.deadline.evidence}"
-                    </Typography>
-                  )}
-                </View>
-              )}
-            </>
-          )}
-        </View>
-
-        {/* APPLICATION SECTION */}
-        {opportunity.applicationUrl && (
-          <View style={[styles.cardSection, { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.border }]}>
-            <Typography variant="heading3" style={styles.sectionTitle}>Application</Typography>
-            <TouchableOpacity onPress={openUrl} style={[styles.urlBox, { backgroundColor: theme.colors.neutral[50] }]}>
-              <LinkIcon size={16} color={theme.colors.primary[500]} style={styles.icon} />
-              <Typography variant="bodySmall" color={theme.colors.primary[500]} numberOfLines={1} style={styles.urlText}>
-                {opportunity.applicationUrl}
-              </Typography>
-              <ExternalLink size={16} color={theme.colors.primary[500]} />
-            </TouchableOpacity>
-          </View>
-        )}
-
-        {/* DETAILS SECTION */}
-        <View style={[styles.cardSection, { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.border }]}>
-          <Typography variant="heading3" style={styles.sectionTitle}>Details</Typography>
-          
-          {opportunity.summary ? (
-            <Typography variant="body" style={styles.detailText}>{opportunity.summary}</Typography>
-          ) : (
-            <Typography variant="body" color={theme.colors.textTertiary}>No summary provided.</Typography>
-          )}
-
-          {opportunity.location && (
-            <View style={styles.detailRow}>
-              <Typography variant="label" color={theme.colors.textSecondary} style={styles.detailLabel}>Location:</Typography>
-              <Typography variant="body">{opportunity.location}</Typography>
-            </View>
-          )}
-          
-          {opportunity.funding && opportunity.funding.details && (
-            <View style={styles.detailRow}>
-              <Typography variant="label" color={theme.colors.textSecondary} style={styles.detailLabel}>Funding:</Typography>
-              <Typography variant="body">{opportunity.funding.details}</Typography>
-            </View>
-          )}
-        </View>
-
-        {(opportunity.status === 'SAVED' || opportunity.status === 'PREPARING') && (
-          <View style={[styles.cardSection, { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.border }]}>
-            <Typography variant="heading3" style={styles.sectionTitle}>Reminders</Typography>
-            <View style={styles.reminderRow}>
-              <Clock size={18} color={theme.colors.textTertiary} style={styles.icon} />
-              <Typography variant="body" color={theme.colors.textSecondary}>
-                {nextReminder
-                  ? `Next reminder: ${new Date(nextReminder.timestamp).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}`
-                  : reminderPreferences.enabled
-                    ? 'No reminders: add a future deadline date to get them.'
-                    : 'Reminders are turned off in Settings.'}
-              </Typography>
-            </View>
-          </View>
-        )}
-
-        {/* BOTTOM ACTIONS */}
-        {!isArchived && !isApplied && (
-          <View style={styles.primaryActions}>
-            {opportunity.status === 'SAVED' && (
-              <TouchableOpacity 
-                style={[styles.primaryButton, { backgroundColor: theme.colors.primary[50], borderColor: theme.colors.primary[200], borderWidth: 1 }]}
-                onPress={() => handleStatusChange('PREPARING')}
-              >
-                <Typography variant="label" color={theme.colors.primary[700]}>Start Preparing</Typography>
-              </TouchableOpacity>
-            )}
-            
-            <TouchableOpacity 
-              style={[styles.primaryButton, { backgroundColor: theme.colors.primary[500] }]}
-              onPress={() => handleStatusChange('APPLIED')}
-            >
-              <CheckCircle2 size={18} color={theme.colors.textInverse} style={styles.icon} />
-              <Typography variant="label" color={theme.colors.textInverse}>Mark Applied</Typography>
-            </TouchableOpacity>
-          </View>
-        )}
       </ScrollView>
-    </ScreenContainer>
+      {(applyIsNext || url) && (
+        <StickyFooter>
+          {applyIsNext ? (
+            <Button title="Mark as applied" Icon={CheckCheck} onPress={markApplied} disabled={updateStatus.isPending} />
+          ) : (
+            <Button title="Open application page" onPress={openUrl} />
+          )}
+        </StickyFooter>
+      )}
+    </View>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={styles.section}>
+      <Typography variant="heading3" accessibilityRole="header" style={styles.sectionTitle}>{title}</Typography>
+      {children}
+    </View>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  const { colors } = useAppTheme();
+  return (
+    <View>
+      <Typography variant="bodySmall" color={colors.textSecondary}>{label}</Typography>
+      <Typography variant="body">{value}</Typography>
+    </View>
+  );
+}
+
+function Action({ Icon, title, color, onPress }: { Icon: LucideIcon; title: string; color?: string; onPress: () => void }) {
+  const { colors } = useAppTheme();
+  return (
+    <TouchableOpacity accessibilityRole="button" activeOpacity={0.6} onPress={onPress} style={styles.action}>
+      <Icon size={21} color={color ?? colors.textSecondary} />
+      <Typography variant="subtitle" color={color}>{title}</Typography>
+    </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  centerContent: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  scrollContent: {
-    paddingBottom: 40,
-    paddingTop: 8,
-  },
-  topBar: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 16,
-  },
-  backButton: {
-    padding: 8,
-    marginLeft: -8,
-  },
-  topActions: {
-    flexDirection: 'row',
-    gap: 16,
-  },
-  iconButton: {
-    padding: 8,
-  },
-  header: {
-    marginBottom: 24,
-  },
-  title: {
-    marginBottom: 12,
-  },
-  metadataRow: {
-    gap: 8,
-    marginBottom: 16,
-  },
-  metadataItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  icon: {
-    marginRight: 8,
-  },
-  badges: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  cardSection: {
-    padding: 16,
-    borderRadius: 12,
-    borderWidth: 1,
-    marginBottom: 16,
-  },
-  sectionTitle: {
-    marginBottom: 12,
-  },
-  deadlineInfoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    flexWrap: 'wrap',
-  },
-  deadlineDateText: {
-    marginTop: 2,
-  },
-  confidenceBox: {
-    marginTop: 12,
-    padding: 12,
-    borderRadius: 8,
-  },
-  evidenceText: {
-    marginTop: 4,
-    fontStyle: 'italic',
-  },
-  appliedState: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  urlBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 12,
-    borderRadius: 8,
-  },
-  urlText: {
-    flex: 1,
-    marginRight: 8,
-  },
-  detailText: {
-    marginBottom: 16,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    marginBottom: 8,
-  },
-  detailLabel: {
-    width: 80,
-  },
-  reminderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  primaryActions: {
-    marginTop: 16,
-    gap: 12,
-  },
-  primaryButton: {
-    flexDirection: 'row',
-    padding: 16,
-    borderRadius: 8,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  screen: { flex: 1 },
+  center: { flex: 1, justifyContent: 'center', gap: 20 },
+  scroll: { paddingBottom: 28 },
+  bar: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 14 },
+  header: { paddingHorizontal: 24, paddingTop: 6, paddingBottom: 26 },
+  icon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  headerRow: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  headerTexts: { flex: 1, gap: 4 },
+  tile: { width: 92, minHeight: 104, borderRadius: 26, padding: 8, alignItems: 'center', justifyContent: 'center' },
+  days: { fontSize: 50, lineHeight: 54, letterSpacing: -2 },
+  content: { paddingHorizontal: 16, paddingTop: 26, gap: 26 },
+  section: { gap: 10 },
+  sectionTitle: { paddingHorizontal: 6 },
+  below: { marginTop: 10 },
+  lines: { gap: 12 },
+  bullet: { flexDirection: 'row', gap: 10 },
+  dot: { width: 6, height: 6, borderRadius: 3, marginTop: 8 },
+  flex: { flex: 1 },
+  reminder: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 6 },
+  action: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 56 },
 });

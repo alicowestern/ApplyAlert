@@ -1,88 +1,28 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import type { Deadline } from '@applyalert/contracts';
 import { Typography } from './Typography';
 import { useAppTheme } from '../hooks/useAppTheme';
-import { type DeadlineUrgency, urgencyLabel } from '../domain/deadline-classification';
-import { Clock, Calendar, AlertTriangle, Infinity as InfinityIcon } from 'lucide-react-native';
+import { classifyDeadline, urgencyLabel } from '../domain/deadline-classification';
+import { daysLabel, deadlineTone } from '../domain/deadline-display';
+import { daysRemaining } from '../domain/deadline-utils';
 
-interface DeadlineBadgeProps {
-  urgency: DeadlineUrgency;
-  daysRemaining: number | null;
+/** "6 days", or what is known when there is no date. */
+export function deadlineText(deadline: Deadline): string {
+  const days = daysRemaining(deadline);
+  return days !== null ? daysLabel(days) : urgencyLabel(classifyDeadline(deadline));
 }
 
-export function DeadlineBadge({ urgency, daysRemaining }: DeadlineBadgeProps) {
-  const theme = useAppTheme();
-  
-  // Map urgency to deadline token key
-  let deadlineKey: keyof typeof theme.colors.deadline = 'upcoming';
-  let Icon = Calendar;
-
-  switch (urgency) {
-    case 'OVERDUE':
-      deadlineKey = 'overdue';
-      Icon = AlertTriangle;
-      break;
-    case 'TODAY':
-      deadlineKey = 'today';
-      Icon = Clock;
-      break;
-    case 'URGENT':
-      deadlineKey = 'urgent';
-      Icon = Clock;
-      break;
-    case 'SOON':
-      deadlineKey = 'soon';
-      Icon = Clock;
-      break;
-    case 'UPCOMING':
-      deadlineKey = 'upcoming';
-      Icon = Calendar;
-      break;
-    case 'ROLLING':
-      deadlineKey = 'rolling';
-      Icon = InfinityIcon;
-      break;
-    case 'AMBIGUOUS':
-      deadlineKey = 'ambiguous';
-      Icon = AlertTriangle;
-      break;
-  }
-
-  const { bg, text } = theme.colors.deadline[deadlineKey];
-  
-  let labelText = urgencyLabel(urgency);
-  if (daysRemaining !== null && daysRemaining > 0) {
-    labelText = `${daysRemaining} day${daysRemaining === 1 ? '' : 's'}`;
-  }
-
+export function DeadlineBadge({ deadline }: { deadline: Deadline }) {
+  const { colors, radius } = useAppTheme();
+  const { bg, text } = colors.deadline[deadlineTone(deadline)];
   return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: bg,
-          borderRadius: theme.radius.sm,
-        },
-      ]}
-    >
-      <Icon color={text} size={14} style={styles.icon} />
-      <Typography variant="caption" color={text} style={{ fontWeight: theme.typography.fontWeight.bold }}>
-        {labelText}
-      </Typography>
+    <View style={[styles.badge, { backgroundColor: bg, borderRadius: radius.sm }]}>
+      <Typography variant="label" color={text}>{deadlineText(deadline)}</Typography>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  icon: {
-    marginRight: 2,
-  },
+  badge: { paddingHorizontal: 10, paddingVertical: 4, alignSelf: 'flex-start' },
 });

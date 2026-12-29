@@ -3,6 +3,7 @@
  */
 
 import type { ExtractionConfidenceLevel, ExtractionWarningCode } from '@applyalert/contracts';
+import { DOCUMENTS_HEADING, ELIGIBILITY_HEADING } from './checklist';
 
 const SUMMARY_MAX = 2000; // API limit
 
@@ -32,8 +33,30 @@ export function summaryWithChecklists(
 ): string | null {
   const list = (heading: string, items: readonly string[]) =>
     items.length > 0 ? `${heading}\n${items.map((item) => `• ${item}`).join('\n')}` : null;
-  const text = [summary?.trim(), list('Documents to prepare', documents), list('Who can apply', eligibility)]
+  const text = [summary?.trim(), list(DOCUMENTS_HEADING, documents), list(ELIGIBILITY_HEADING, eligibility)]
     .filter(Boolean)
     .join('\n\n');
   return text.length > SUMMARY_MAX ? `${text.slice(0, SUMMARY_MAX - 1)}…` : text || null;
+}
+
+const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+
+/** Splits a quote around the date it mentions, so that part can be highlighted. */
+export function splitAtDate(quote: string, iso: string): { before: string; date: string; after: string } | null {
+  const [year, month, day] = iso.split('-').map(Number);
+  const name = MONTHS[(month ?? 0) - 1];
+  if (!year || !day || !name) return null;
+  const monthText = name === 'may' ? 'may' : `(?:${name}|${name.slice(0, 3)}t?\\.?)`;
+  const dayText = `0?${day}(?:st|nd|rd|th)?`;
+  const yearText = `(?:,?\\s+${year})?`;
+  const m = `0?${month}`;
+  const d = `0?${day}`;
+  const pattern = new RegExp(
+    `\\b(?:${monthText}\\s+${dayText}${yearText}|${dayText}\\s+(?:of\\s+)?${monthText}${yearText}|${iso}|${d}[./-]${m}[./-]${year}|${m}[./-]${d}[./-]${year})(?![\\w])`,
+    'i',
+  );
+  const match = pattern.exec(quote);
+  if (!match) return null;
+  const end = match.index + match[0].length;
+  return { before: quote.slice(0, match.index), date: match[0], after: quote.slice(end) };
 }

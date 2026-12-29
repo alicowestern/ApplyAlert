@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { StyleSheet, View, TextInput, ScrollView, TouchableOpacity, Alert, ActivityIndicator } from 'react-native';
+import { StyleSheet, View, ScrollView, Alert, ActivityIndicator } from 'react-native';
 import { ScreenContainer } from '../../../components/ScreenContainer';
 import { Button } from '../../../components/Button';
 import { DateField } from '../../../components/DateField';
+import { ScreenHeader } from '../../../components/ScreenHeader';
+import { TextField } from '../../../components/TextField';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useOpportunity } from '../../../data/hooks/useOpportunityQueries';
@@ -10,7 +12,6 @@ import { useUpdateOpportunity } from '../../../data/hooks/useOpportunityMutation
 import type { HomeStackScreenProps, ApplicationsStackScreenProps } from '../../../app/navigation/types';
 import { parseLocalDate } from '../../../domain/deadline-utils';
 import { z } from 'zod';
-import { ChevronLeft } from 'lucide-react-native';
 
 const FormSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -120,55 +121,34 @@ export function EditOpportunityScreen({ route, navigation }: Props) {
   return (
     <ScreenContainer>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <ChevronLeft size={20} color={theme.colors.primary[500]} />
-          <Typography variant="body" color={theme.colors.primary[500]}>Cancel</Typography>
-        </TouchableOpacity>
-
-        <View style={styles.header}>
-          <Typography variant="heading1">Edit Opportunity</Typography>
-        </View>
+        <ScreenHeader title="Edit details" onBack={() => navigation.goBack()} />
 
         <View style={styles.form}>
-          <View style={styles.inputGroup}>
-            <Typography variant="label">Title *</Typography>
-            <TextInput
-              style={[
-                styles.input, 
-                { borderColor: errors.title ? theme.colors.error : theme.colors.border, color: theme.colors.textPrimary }
-              ]}
-              value={title}
-              onChangeText={setTitle}
-            />
-            {errors.title && <Typography variant="caption" color={theme.colors.error}>{errors.title}</Typography>}
-          </View>
+          <TextField
+            label="Title *"
+            value={title}
+            onChangeText={setTitle}
+            multiline
+            submitBehavior="blurAndSubmit"
+            error={errors.title}
+          />
 
-          <View style={styles.inputGroup}>
-            <Typography variant="label">Organization</Typography>
-            <TextInput
-              style={[
-                styles.input, 
-                { borderColor: theme.colors.border, color: theme.colors.textPrimary }
-              ]}
-              value={organization}
-              onChangeText={setOrganization}
-            />
-          </View>
+          <TextField
+            label="Organization"
+            value={organization}
+            onChangeText={setOrganization}
+          />
 
-          <View style={styles.inputGroup}>
-            <Typography variant="label">Application URL</Typography>
-            <TextInput
-              style={[
-                styles.input, 
-                { borderColor: errors.url ? theme.colors.error : theme.colors.border, color: theme.colors.textPrimary }
-              ]}
-              value={url}
-              onChangeText={setUrl}
-              keyboardType="url"
-              autoCapitalize="none"
-            />
-            {errors.url && <Typography variant="caption" color={theme.colors.error}>{errors.url}</Typography>}
-          </View>
+          <TextField
+            label="Where to apply"
+            value={url}
+            onChangeText={setUrl}
+            multiline
+            submitBehavior="blurAndSubmit"
+            keyboardType="url"
+            autoCapitalize="none"
+            error={errors.url}
+          />
 
           <View style={styles.inputGroup}>
             <Typography variant="label">Deadline</Typography>
@@ -176,35 +156,24 @@ export function EditOpportunityScreen({ route, navigation }: Props) {
             {errors.date && <Typography variant="caption" color={theme.colors.error}>{errors.date}</Typography>}
           </View>
           
-          <View style={styles.inputGroup}>
-            <Typography variant="label">Location</Typography>
-            <TextInput
-              style={[
-                styles.input, 
-                { borderColor: theme.colors.border, color: theme.colors.textPrimary }
-              ]}
-              value={location}
-              onChangeText={setLocation}
-            />
-          </View>
+          <TextField
+            label="Location"
+            value={location}
+            onChangeText={setLocation}
+          />
 
-          <View style={styles.inputGroup}>
-            <Typography variant="label">Summary</Typography>
-            <TextInput
-              style={[
-                styles.input, 
-                { borderColor: theme.colors.border, color: theme.colors.textPrimary, minHeight: 80, textAlignVertical: 'top' }
-              ]}
-              value={summary}
-              onChangeText={setSummary}
-              multiline
-            />
-          </View>
+          <TextField
+            label="Summary"
+            value={summary}
+            onChangeText={setSummary}
+            style={styles.summary}
+            multiline
+          />
 
           <Button
-            title={updateOpportunity.isPending ? 'Saving…' : 'Save Changes'}
+            title="Save changes"
             onPress={handleSave}
-            disabled={updateOpportunity.isPending}
+            busy={updateOpportunity.isPending}
           />
         </View>
       </ScrollView>
@@ -220,28 +189,14 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     paddingBottom: 40,
-    paddingTop: 16,
-  },
-  backButton: {
-    marginBottom: 16,
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  header: {
-    marginBottom: 32,
   },
   form: {
-    gap: 24,
+    gap: 20,
+  },
+  summary: {
+    minHeight: 120,
   },
   inputGroup: {
     gap: 8,
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 15,
   },
 });

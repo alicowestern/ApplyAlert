@@ -1,18 +1,21 @@
 import React, { useState } from 'react';
-import { View, StyleSheet, TouchableOpacity, Alert } from 'react-native';
+import { Alert, Image, StyleSheet, View } from 'react-native';
+import { Button } from '../../../components/Button';
+import { Card } from '../../../components/Card';
 import { ScreenContainer } from '../../../components/ScreenContainer';
+import { ScreenHeader } from '../../../components/ScreenHeader';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useCreateTextImport, useCreateUrlImport, useCreateFileImport } from '../../../data/hooks/useImportHooks';
 import type { AddStackScreenProps } from '../../../app/navigation/types';
-import { FileText, Link, Image as ImageIcon, File, X, ArrowRight } from 'lucide-react-native';
+import { File, FileText, Image as ImageIcon, Link, Sparkles } from 'lucide-react-native';
 
 export function SharePreviewScreen({
   route,
   navigation,
 }: AddStackScreenProps<'SharePreview'>) {
   const { sharedContent } = route.params;
-  const theme = useAppTheme();
+  const { colors } = useAppTheme();
   const createTextImport = useCreateTextImport();
   const createUrlImport = useCreateUrlImport();
   const createFileImport = useCreateFileImport();
@@ -84,141 +87,44 @@ export function SharePreviewScreen({
     }
   };
 
-  const renderPreview = () => {
-    switch (sharedContent.type) {
-      case 'TEXT':
-        return (
-          <View style={styles.previewBox}>
-            <FileText size={24} color={theme.colors.textSecondary} style={styles.previewIcon} />
-            <Typography variant="body" numberOfLines={6}>
-              {sharedContent.text}
-            </Typography>
-          </View>
-        );
-      case 'URL':
-        return (
-          <View style={styles.previewBox}>
-            <Link size={24} color={theme.colors.textSecondary} style={styles.previewIcon} />
-            <Typography variant="body" style={{ color: theme.colors.primary[600] }}>
-              {sharedContent.url}
-            </Typography>
-          </View>
-        );
-      case 'IMAGE':
-      case 'PDF':
-      case 'MULTIPLE':
-        const file = sharedContent.files?.[0];
-        return (
-          <View style={styles.previewBox}>
-            {sharedContent.type === 'IMAGE' ? (
-              <ImageIcon size={24} color={theme.colors.textSecondary} style={styles.previewIcon} />
-            ) : (
-              <File size={24} color={theme.colors.textSecondary} style={styles.previewIcon} />
-            )}
-            <Typography variant="body">
-              {file?.fileName || 'Shared Document'}
-            </Typography>
-            <Typography variant="caption" color={theme.colors.textSecondary}>
-              {file?.size ? `${Math.round(file.size / 1024)} KB` : ''}
-            </Typography>
-            {sharedContent.files && sharedContent.files.length > 1 && (
-              <Typography variant="caption" color={theme.colors.textSecondary} style={{ marginTop: 8 }}>
-                + {sharedContent.files.length - 1} more file(s) (only first will be analyzed)
-              </Typography>
-            )}
-          </View>
-        );
-      default:
-        return (
-          <Typography variant="body">Unknown content type</Typography>
-        );
-    }
-  };
+  const busy = isUploading || isPending;
+  const file = sharedContent.files?.[0];
+  const { Icon, name, note } = {
+    TEXT: { Icon: FileText, name: sharedContent.text, note: null },
+    URL: { Icon: Link, name: sharedContent.url, note: null },
+    IMAGE: { Icon: ImageIcon, name: 'Your picture', note: null },
+    PDF: { Icon: File, name: file?.fileName ?? 'Your PDF', note: null },
+    MULTIPLE: { Icon: File, name: file?.fileName ?? 'Your files', note: 'Only the first file is used.' },
+    UNKNOWN: { Icon: File, name: "ApplyAlert can't read this kind of content.", note: null },
+  }[sharedContent.type];
 
   return (
     <ScreenContainer testID="share-preview-screen">
-      <View style={styles.container}>
-        <Typography variant="heading2" style={styles.title}>
-          Analyze this opportunity?
-        </Typography>
-
-        <Typography variant="bodySmall" color={theme.colors.textSecondary} style={styles.subtitle}>
-          Shared from: {sharedContent.sourcePackage || 'another app'}
-        </Typography>
-
-        {renderPreview()}
-
-        <View style={styles.actions}>
-          <TouchableOpacity
-            style={[styles.actionButton, styles.primaryButton, { backgroundColor: theme.colors.primary[600] }]}
-            onPress={handleAnalyze}
-            disabled={isUploading || isPending}
-          >
-            <Typography variant="label" color="#FFFFFF" style={{ marginRight: 8 }}>
-              {isUploading || isPending ? 'Importing...' : 'Analyze Opportunity'}
-            </Typography>
-            {!(isUploading || isPending) && <ArrowRight size={18} color="#FFFFFF" />}
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={[styles.actionButton, styles.secondaryButton, { borderColor: theme.colors.border }]}
-            onPress={handleCancel}
-            disabled={isUploading || isPending}
-          >
-            <X size={18} color={theme.colors.textSecondary} style={{ marginRight: 8 }} />
-            <Typography variant="label" color={theme.colors.textSecondary}>
-              Cancel
-            </Typography>
-          </TouchableOpacity>
-        </View>
+      <ScreenHeader title="Find the deadline?" description="AI reads this and fills in the details for you to check." />
+      <Card style={styles.preview}>
+        {sharedContent.type === 'IMAGE' && file ? (
+          <Image source={{ uri: file.uri }} style={styles.picture} resizeMode="contain" accessibilityLabel="The picture you chose" />
+        ) : (
+          <>
+            <View style={[styles.icon, { backgroundColor: colors.primary[50] }]}>
+              <Icon size={28} color={colors.primary[700]} />
+            </View>
+            <Typography variant="body" align="center" numberOfLines={8}>{name}</Typography>
+          </>
+        )}
+        {note && <Typography variant="bodySmall" color={colors.textSecondary}>{note}</Typography>}
+      </Card>
+      <View style={styles.actions}>
+        <Button title="Find the deadline" Icon={Sparkles} onPress={handleAnalyze} busy={busy} disabled={sharedContent.type === 'UNKNOWN'} />
+        <Button title="Cancel" variant="outline" onPress={handleCancel} disabled={busy} />
       </View>
     </ScreenContainer>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 16,
-    justifyContent: 'center',
-  },
-  title: {
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  subtitle: {
-    textAlign: 'center',
-    marginBottom: 32,
-  },
-  previewBox: {
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 8,
-    padding: 16,
-    backgroundColor: '#F9FAFB',
-    minHeight: 120,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginBottom: 32,
-  },
-  previewIcon: {
-    marginBottom: 12,
-  },
-  actions: {
-    gap: 16,
-  },
-  actionButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderRadius: 8,
-  },
-  primaryButton: {
-    elevation: 2,
-  },
-  secondaryButton: {
-    borderWidth: 1,
-    backgroundColor: 'transparent',
-  },
+  preview: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 14, overflow: 'hidden' },
+  picture: { flex: 1, alignSelf: 'stretch' },
+  icon: { width: 64, height: 64, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  actions: { gap: 10, paddingVertical: 16 },
 });

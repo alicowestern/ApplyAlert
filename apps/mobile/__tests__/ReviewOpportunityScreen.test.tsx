@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { DateTimePickerAndroid } from '@react-native-community/datetimepicker';
 import { ReviewOpportunityScreen } from '../src/features/import/screens/ReviewOpportunityScreen';
 import { defaultApiClient as api } from '../src/data/services/api/ApiClient';
-import { formatLocalDate } from '../src/domain/deadline-utils';
+import { useExtrasStore } from '../src/data/extras/extrasStore';
 
 jest.mock('@react-native-community/datetimepicker', () => ({
   __esModule: true,
@@ -29,7 +29,7 @@ beforeEach(async () => {
   await render(
     <SafeAreaProvider initialMetrics={{ frame: { x: 0, y: 0, width: 375, height: 812 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } }}>
       <QueryClientProvider client={queryClient}>
-        <ReviewOpportunityScreen navigation={{} as any} route={route} />
+        <ReviewOpportunityScreen navigation={{ popToTop: jest.fn(), navigate: jest.fn() } as any} route={route} />
       </QueryClientProvider>
     </SafeAreaProvider>,
   );
@@ -55,7 +55,7 @@ test('saves the date chosen from the calendar, without the quote for the old dat
 
   await waitFor(() => {
     options.onValueChange({}, new Date(2027, 2, 1));
-    expect(screen.getByText(formatLocalDate('2027-03-01'))).toBeTruthy();
+    expect(screen.getByText('Mar 1')).toBeTruthy();
   });
   expect(await savedDeadline(confirm)).toMatchObject({ kind: 'DATE_ONLY', localDate: '2027-03-01', evidence: null });
 });
@@ -63,6 +63,13 @@ test('saves the date chosen from the calendar, without the quote for the old dat
 test('can remove a deadline', async () => {
   const confirm = jest.spyOn(api, 'confirmExtraction').mockReturnValue(new Promise(() => {}));
   await fireEvent.press(screen.getByTestId('review-date-clear'));
-  expect(screen.getByText('Choose a date')).toBeTruthy();
+  expect(screen.getByText('No date')).toBeTruthy();
   expect(await savedDeadline(confirm)).toMatchObject({ kind: 'NONE_STATED', localDate: null });
+});
+
+test('keeps the chosen reminder days with the saved opportunity', async () => {
+  jest.spyOn(api, 'confirmExtraction').mockResolvedValue({ opportunity: { id: 'opp-1' } } as any);
+  await fireEvent.press(screen.getByTestId('remind-3'));
+  await fireEvent.press(screen.getByTestId('review-save'));
+  await waitFor(() => expect(useExtrasStore.getState().extras['opp-1']).toEqual({ reminderDays: [14, 7, 1] }));
 });

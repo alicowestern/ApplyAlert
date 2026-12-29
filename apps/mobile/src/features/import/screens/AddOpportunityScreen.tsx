@@ -2,171 +2,100 @@
  * Add Opportunity screen — where users import opportunities.
  */
 
-import React from 'react';
-import { Alert, StyleSheet, View, TouchableOpacity } from 'react-native';
+import React, { useCallback, useEffect } from 'react';
+import { Alert, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Camera, ChevronRight, FileText, Image as ImageIcon, Link, PencilLine, type LucideIcon } from 'lucide-react-native';
+import { CardList } from '../../../components/Card';
 import { ScreenContainer } from '../../../components/ScreenContainer';
+import { ScreenHeader } from '../../../components/ScreenHeader';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
-import { pickImage, pickPdf } from '../../../services/pickers';
+import { pickImage, pickPdf, takePhoto } from '../../../services/pickers';
 import type { AddStackScreenProps } from '../../../app/navigation/types';
-import { Link, Image as ImageIcon, FileText, PenTool, LucideIcon, Lock } from 'lucide-react-native';
 
-interface ImportOptionProps {
-  IconComponent: LucideIcon;
-  label: string;
-  description: string;
-  onPress?: () => void;
-  testID: string;
-  disabled?: boolean;
-}
+export function AddOpportunityScreen({ navigation, route }: AddStackScreenProps<'AddMain'>) {
+  const { colors: { hero }, radius } = useAppTheme();
+  const scan = route.params?.scan;
 
-function ImportOption({ IconComponent, label, description, onPress, testID, disabled = false }: ImportOptionProps) {
-  const theme = useAppTheme();
-
-  return (
-    <TouchableOpacity
-      testID={testID}
-      style={[
-        styles.option,
-        {
-          backgroundColor: disabled ? theme.colors.surface : theme.colors.surfaceElevated,
-          borderRadius: theme.radius.md,
-          borderColor: theme.colors.border,
-          opacity: disabled ? 0.7 : 1,
-        },
-      ]}
-      onPress={onPress}
-      activeOpacity={0.7}
-      disabled={disabled}
-    >
-      <View style={styles.optionIcon}>
-        <IconComponent size={24} color={disabled ? theme.colors.textTertiary : theme.colors.primary[600]} />
-      </View>
-      <View style={styles.optionText}>
-        <View style={styles.labelRow}>
-          <Typography variant="heading3" color={disabled ? theme.colors.textSecondary : theme.colors.textPrimary}>
-            {label}
-          </Typography>
-          {disabled && (
-            <View style={[styles.comingSoonBadge, { backgroundColor: theme.colors.neutral[200], borderRadius: theme.radius.xs }]}>
-              <Lock size={10} color={theme.colors.textSecondary} style={{ marginRight: 2 }} />
-              <Typography variant="caption" color={theme.colors.textSecondary} style={{ fontSize: 10 }}>Coming soon</Typography>
-            </View>
-          )}
-        </View>
-        <Typography variant="bodySmall" color={theme.colors.textSecondary}>
-          {description}
-        </Typography>
-      </View>
-    </TouchableOpacity>
-  );
-}
-
-export function AddOpportunityScreen({ navigation }: AddStackScreenProps<'AddMain'>) {
-  const theme = useAppTheme();
-
-
-  const handlePick = async (picker: typeof pickImage) => {
+  const pick = useCallback(async (picker: typeof pickImage) => {
     try {
       const sharedContent = await picker();
       if (sharedContent) navigation.navigate('SharePreview', { sharedContent });
     } catch (e) {
       Alert.alert('Could not open the file', e instanceof Error ? e.message : undefined);
     }
-  };
+  }, [navigation]);
 
-  const handleManualAdd = () => {
-    navigation.navigate('ManualAdd');
-  };
+  // From the "Scan a poster" widget
+  useEffect(() => {
+    if (!scan) return;
+    navigation.setParams({ scan: undefined });
+    pick(takePhoto);
+  }, [scan, navigation, pick]);
 
   return (
     <ScreenContainer testID="add-opportunity-screen">
-      <View style={styles.header}>
-        <Typography variant="heading1">Add Opportunity</Typography>
-        <Typography
-          variant="bodySmall"
-          color={theme.colors.textSecondary}
-          style={styles.subtitle}
-        >
-          Share or paste an opportunity and we&apos;ll extract the details
-        </Typography>
-      </View>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
+        <ScreenHeader title="Add an opportunity" description="AI finds the deadline and what you need to apply." />
 
-      <View style={styles.options}>
-        <ImportOption
+        <TouchableOpacity
           testID="import-option-paste"
-          IconComponent={Link}
-          label="Paste Link or Text"
-          description="Paste a URL or text containing opportunity details"
-          disabled={false}
+          accessibilityRole="button"
+          activeOpacity={0.85}
           onPress={() => navigation.navigate('PasteInput')}
-        />
+          style={[styles.main, { backgroundColor: hero.bg, borderRadius: radius.xl }]}
+        >
+          <View style={[styles.mainIcon, { backgroundColor: hero.soon }]}>
+            <Link size={26} color={hero.ink} />
+          </View>
+          <View style={styles.texts}>
+            <Typography variant="heading2" color={hero.text}>Paste a link or text</Typography>
+            <Typography variant="body" color={hero.muted}>A web page, an email or a message</Typography>
+          </View>
+        </TouchableOpacity>
 
-        <ImportOption
-          testID="import-option-image"
-          IconComponent={ImageIcon}
-          label="Image"
-          description="Select a screenshot or photo of the opportunity"
-          onPress={() => handlePick(pickImage)}
-        />
-
-        <ImportOption
-          testID="import-option-pdf"
-          IconComponent={FileText}
-          label="PDF Document"
-          description="Select a PDF with opportunity details"
-          onPress={() => handlePick(pickPdf)}
-        />
-
-        <ImportOption
-          testID="import-option-manual"
-          IconComponent={PenTool}
-          label="Manual Entry"
-          description="Type details manually"
-          onPress={handleManualAdd}
-        />
-      </View>
+        <CardList>
+          {Platform.OS === 'android' && (
+            <Option testID="import-option-camera" Icon={Camera} title="Scan a poster" note="Take a photo of it" onPress={() => pick(takePhoto)} />
+          )}
+          <Option testID="import-option-image" Icon={ImageIcon} title="Choose a picture" note="A screenshot or photo" onPress={() => pick(pickImage)} />
+          <Option testID="import-option-pdf" Icon={FileText} title="Choose a PDF" note="An announcement or brochure" onPress={() => pick(pickPdf)} />
+          <Option testID="import-option-manual" Icon={PencilLine} title="Add it yourself" note="Type the details" onPress={() => navigation.navigate('ManualAdd')} />
+        </CardList>
+      </ScrollView>
     </ScreenContainer>
   );
 }
 
+interface OptionProps {
+  Icon: LucideIcon;
+  title: string;
+  note: string;
+  onPress: () => void;
+  testID: string;
+}
+
+function Option({ Icon, title, note, onPress, testID }: OptionProps) {
+  const { colors } = useAppTheme();
+  return (
+    <TouchableOpacity testID={testID} accessibilityRole="button" activeOpacity={0.6} onPress={onPress} style={styles.option}>
+      <View style={[styles.icon, { backgroundColor: colors.primary[50] }]}>
+        <Icon size={22} color={colors.primary[700]} />
+      </View>
+      <View style={styles.texts}>
+        <Typography variant="subtitle">{title}</Typography>
+        <Typography variant="bodySmall" color={colors.textSecondary}>{note}</Typography>
+      </View>
+      <ChevronRight size={20} color={colors.textTertiary} />
+    </TouchableOpacity>
+  );
+}
+
 const styles = StyleSheet.create({
-  header: {
-    paddingTop: 16,
-    paddingBottom: 24,
-  },
-  subtitle: {
-    marginTop: 4,
-  },
-  options: {
-    gap: 12,
-  },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    padding: 16,
-    borderWidth: 1,
-  },
-  optionIcon: {
-    marginRight: 16,
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  optionText: {
-    flex: 1,
-  },
-  labelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  comingSoonBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    marginLeft: 8,
-  },
+  content: { paddingBottom: 24, gap: 16 },
+  main: { padding: 22, gap: 18 },
+  mainIcon: { width: 56, height: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 13 },
+  icon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  texts: { flex: 1, gap: 1 },
 });

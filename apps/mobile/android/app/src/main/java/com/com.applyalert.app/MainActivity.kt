@@ -31,8 +31,10 @@ class MainActivity : ReactActivity() {
 
       // Coming back that way repeats the intent the app was first opened with
       val action = intent?.action
-      if (savedInstanceState != null &&
-          (action == Intent.ACTION_SEND || action == Intent.ACTION_SEND_MULTIPLE)) {
+      val isShare = action == Intent.ACTION_SEND || action == Intent.ACTION_SEND_MULTIPLE
+      val isWidget = action == Intent.ACTION_VIEW && intent?.data?.host != "auth"
+      val fromRecents = ((intent?.flags ?: 0) and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+      if ((savedInstanceState != null && (isShare || isWidget)) || (fromRecents && isWidget)) {
           setIntent(Intent(Intent.ACTION_MAIN))
       }
   }

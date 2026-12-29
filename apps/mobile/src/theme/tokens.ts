@@ -3,114 +3,120 @@
  *
  * All visual constants are defined here. No raw color/spacing values
  * should appear in component files.
- *
- * Design direction: calm, trustworthy, modern, minimal, action-oriented.
  */
 
-export const colors = {
-  // Primary â€” Teal/Blue-green for trust and calm
+import { Platform } from 'react-native';
+
+const ink = '#10231F';
+const coral = '#FF9179';
+const yellow = '#FFC23C';
+const mint = '#7FE0C8';
+
+/** Deadline card, timeline and processing screen: dark in both themes. */
+const hero = {
+  text: '#FFFFFF',
+  muted: '#C4DAD4',
+  tick: '#5E8980',
+  tickMajor: '#DCE9E5',
+  track: '#2B6A5E',
+  button: 'rgba(255, 255, 255, 0.12)',
+  urgent: coral,
+  soon: yellow,
+  later: mint,
+  /** On yellow, coral and mint. */
+  ink,
+};
+
+export const lightColors = {
+  /** 500 and 600 carry `textInverse`; 50 carries 700. */
   primary: {
-    50: '#E6F7F5',
-    100: '#B3E8E2',
-    200: '#80D9CF',
-    300: '#4DCABC',
-    400: '#26BEA9',
-    500: '#0FA68E', // Main primary
-    600: '#0D9580',
-    700: '#0A7A6A',
-    800: '#085F53',
-    900: '#05443C',
+    50: '#DDF3ED',
+    100: '#C5E8DF',
+    300: '#7FBFB0',
+    500: '#0B7462',
+    600: '#0B7462',
+    700: '#0B6657',
   },
 
-  // Accent â€” Warm amber for urgency and deadlines
-  accent: {
-    50: '#FFF8E1',
-    100: '#FFECB3',
-    200: '#FFE082',
-    300: '#FFD54F',
-    400: '#FFCA28',
-    500: '#FFC107', // Main accent
-    600: '#FFB300',
-    700: '#FF8F00',
-    800: '#FF6F00',
-    900: '#E65100',
-  },
-
-  // Urgency â€” Red-orange for critical deadlines
-  urgency: {
-    low: '#0FA68E', // Primary â€” no rush
-    medium: '#FFB300', // Amber â€” approaching
-    high: '#FF6F00', // Deep amber â€” soon
-    critical: '#E53935', // Red â€” very soon / overdue
-  },
-
-  // Deadline semantic background and text colors
+  /**
+   * How close a deadline is. `bg`/`text` are for tiles and badges, `label` for
+   * text on a card, and the others for the details header.
+   */
   deadline: {
-    overdue: { bg: '#FDECEA', text: '#C62828' }, // Error light
-    today: { bg: '#FDECEA', text: '#C62828' },
-    urgent: { bg: '#FDECEA', text: '#C62828' },
-    soon: { bg: '#FFEDD5', text: '#9A3412' }, // Orange
-    upcoming: { bg: '#E6F7F5', text: '#0A7A6A' }, // Primary light
-    rolling: { bg: '#F1F4F6', text: '#4A5568' }, // Neutral
-    ambiguous: { bg: '#E3F2FD', text: '#1565C0' }, // Info light
-    closed: { bg: '#E4E8EC', text: '#6B7685' },
+    urgent: { bg: '#FFE6DF', text: '#A83218', label: '#A83218', header: '#FFDCD0', headerMuted: '#6B392C', tile: '#A83218', onTile: '#FFFFFF' },
+    soon: { bg: '#FFF0CC', text: '#7D4B00', label: '#7D4B00', header: '#FFE7AE', headerMuted: '#5F4210', tile: '#7D4B00', onTile: '#FFFFFF' },
+    later: { bg: '#DDF3ED', text: '#0B6657', label: '#0B6657', header: '#C9EBE1', headerMuted: '#2F5148', tile: '#0B6657', onTile: '#FFFFFF' },
+    neutral: { bg: '#E3EBE8', text: '#3F5650', label: '#48605A', header: '#D9E5E1', headerMuted: '#3F5650', tile: '#48605A', onTile: '#FFFFFF' },
   },
 
-  // Large countdown card; dark enough for white text
-  countdown: {
-    urgent: '#C62828',
-    soon: '#C2410C',
-  },
+  hero: { ...hero, bg: '#0A3A33' },
+  highlight: '#FFD98A',
+  /** Chosen chips. */
+  selected: '#0A3A33',
+  onSelected: '#FFFFFF',
 
-  // Icon tile per opportunity type
-  opportunityType: {
-    SCHOLARSHIP: { bg: '#E6F7F5', text: '#0A7A6A' },
-    INTERNSHIP: { bg: '#E3F2FD', text: '#1565C0' },
-    FELLOWSHIP: { bg: '#EDE9FE', text: '#6D28D9' },
-    JOB: { bg: '#E3F2FD', text: '#1565C0' },
-    GRANT: { bg: '#FEF3C7', text: '#92400E' },
-    CONFERENCE: { bg: '#FCE7F3', text: '#BE185D' },
-    HACKATHON: { bg: '#E0E7FF', text: '#4338CA' },
-    COMPETITION: { bg: '#FFEDD5', text: '#9A3412' },
-    EXCHANGE: { bg: '#E0F2FE', text: '#0369A1' },
-    OTHER: { bg: '#F1F4F6', text: '#4A5568' },
-  },
+  success: '#0B7462',
+  error: '#A83218',
+  errorSurface: '#FFE6DF',
 
-  // Neutral â€” Cool grays
-  neutral: {
-    0: '#FFFFFF',
-    50: '#F8FAFB',
-    100: '#F1F4F6',
-    200: '#E4E8EC',
-    300: '#CDD3DA',
-    400: '#9BA5B1',
-    500: '#6B7685',
-    600: '#4A5568',
-    700: '#364152',
-    800: '#232D3B',
-    900: '#141B24',
-  },
-
-  // Semantic
-  success: '#2E7D32',
-  warning: '#F9A825',
-  error: '#C62828',
-  info: '#1565C0',
-
-  // Surface
-  background: '#FFFFFF',
-  surface: '#F8FAFB',
+  background: '#EDF3F1',
+  /** A quiet box inside a card. */
+  surface: '#F5F8F7',
   surfaceElevated: '#FFFFFF',
-  border: '#E4E8EC',
-  borderFocused: '#0FA68E',
+  border: '#E1EAE7',
+  /** Unfinished progress. */
+  track: '#C9D8D3',
+  control: '#7B938C',
 
-  // Text
-  textPrimary: '#232D3B',
-  textSecondary: '#6B7685',
-  textTertiary: '#9BA5B1',
+  textPrimary: ink,
+  textSecondary: '#48605A',
+  textTertiary: '#566E67',
+  /** On primary 500 and 600. */
   textInverse: '#FFFFFF',
-  textLink: '#0FA68E',
-} as const;
+};
+
+export type Colors = typeof lightColors;
+
+const darkHeader = { header: '#0F4A40', headerMuted: '#C4DAD4', onTile: ink };
+
+export const darkColors: Colors = {
+  primary: {
+    50: '#1A4740',
+    100: '#25574E',
+    300: '#4FA594',
+    500: mint,
+    600: mint,
+    700: '#A5EBD9',
+  },
+
+  deadline: {
+    urgent: { bg: coral, text: ink, label: coral, tile: coral, ...darkHeader },
+    soon: { bg: yellow, text: ink, label: yellow, tile: yellow, ...darkHeader },
+    later: { bg: mint, text: ink, label: mint, tile: mint, ...darkHeader },
+    neutral: { bg: '#2A4A44', text: '#E3EDEA', label: '#A9C2BB', tile: '#C4DAD4', ...darkHeader, header: '#13302B' },
+  },
+
+  hero: { ...hero, bg: '#0F4A40' },
+  highlight: yellow,
+  selected: mint,
+  onSelected: ink,
+
+  success: mint,
+  error: coral,
+  errorSurface: '#43241D',
+
+  background: '#061A17',
+  surface: '#0C2521',
+  surfaceElevated: '#13302B',
+  border: '#28463F',
+  track: '#2A4A44',
+  control: '#7F9C94',
+
+  textPrimary: '#F2F7F5',
+  textSecondary: '#A9C2BB',
+  textTertiary: '#90ABA3',
+  textInverse: ink,
+};
 
 export const spacing = {
   /** 2px */
@@ -129,101 +135,41 @@ export const spacing = {
   xxl: 24,
   /** 32px */
   xxxl: 32,
-  /** 40px */
-  xxxxl: 40,
-  /** 48px */
-  xxxxxl: 48,
-  /** 64px */
-  jumbo: 64,
 } as const;
 
 export const radius = {
-  none: 0,
-  xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 24,
-  full: 9999,
+  sm: 10,
+  md: 16,
+  lg: 24,
+  xl: 32,
 } as const;
+
+/**
+ * Each weight is its own font file (android/app/src/main/assets/fonts), so text
+ * must never set `fontWeight` as well: Android would fall back to its own font.
+ * iOS uses the system font until the files are added to its project.
+ */
+const font = (family: string, weight: '400' | '500' | '600' | '700' | '800') =>
+  Platform.OS === 'android' ? { fontFamily: family } : { fontWeight: weight };
+
+export const fonts = {
+  regular: font('Figtree-Regular', '400'),
+  medium: font('Figtree-Medium', '500'),
+  semiBold: font('Figtree-SemiBold', '600'),
+  bold: font('Figtree-Bold', '700'),
+  heading: font('BricolageGrotesque-Bold', '700'),
+  headingHeavy: font('BricolageGrotesque-ExtraBold', '800'),
+};
 
 export const typography = {
-  // Font families â€” uses system defaults (Roboto on Android, SF on iOS)
-  fontFamily: {
-    regular: 'System',
-    medium: 'System',
-    semiBold: 'System',
-    bold: 'System',
-  },
-
-  // Font sizes
-  fontSize: {
-    xs: 12,
-    sm: 13,
-    md: 15,
-    lg: 17,
-    xl: 20,
-    xxl: 24,
-    xxxl: 30,
-    display: 36,
-  },
-
-  // Line heights
-  lineHeight: {
-    xs: 16,
-    sm: 18,
-    md: 22,
-    lg: 24,
-    xl: 28,
-    xxl: 32,
-    xxxl: 38,
-    display: 44,
-  },
-
-  // Font weights
-  fontWeight: {
-    regular: '400' as const,
-    medium: '500' as const,
-    semiBold: '600' as const,
-    bold: '700' as const,
-  },
-
-  // Letter spacing
-  letterSpacing: {
-    tight: -0.5,
-    normal: 0,
-    wide: 0.5,
-    wider: 1,
-  },
-} as const;
-
-export const shadows = {
-  none: {
-    shadowColor: 'transparent',
-    shadowOffset: { width: 0, height: 0 },
-    shadowOpacity: 0,
-    shadowRadius: 0,
-    elevation: 0,
-  },
-  sm: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 2,
-    elevation: 1,
-  },
-  md: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  lg: {
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.12,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-} as const;
+  display: { ...fonts.headingHeavy, fontSize: 40, lineHeight: 46, letterSpacing: -1 },
+  heading1: { ...fonts.headingHeavy, fontSize: 32, lineHeight: 38, letterSpacing: -0.8 },
+  heading2: { ...fonts.heading, fontSize: 24, lineHeight: 30, letterSpacing: -0.4 },
+  heading3: { ...fonts.heading, fontSize: 20, lineHeight: 26, letterSpacing: -0.2 },
+  subtitle: { ...fonts.bold, fontSize: 16, lineHeight: 21 },
+  button: { ...fonts.bold, fontSize: 16, lineHeight: 22 },
+  body: { ...fonts.regular, fontSize: 15, lineHeight: 21 },
+  bodySmall: { ...fonts.regular, fontSize: 14, lineHeight: 19 },
+  label: { ...fonts.semiBold, fontSize: 14, lineHeight: 19 },
+  caption: { ...fonts.medium, fontSize: 12, lineHeight: 16 },
+};

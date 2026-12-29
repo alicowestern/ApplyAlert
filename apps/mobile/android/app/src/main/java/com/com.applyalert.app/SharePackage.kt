@@ -21,6 +21,6 @@ class SharePackage : ReactPackage {
     ): MutableList<NativeModule> {
         val module = ShareModule(reactContext)
         shareModule = module
-        return mutableListOf(module)
+        return mutableListOf(module, WidgetModule(reactContext))
     }
 }

@@ -16,7 +16,8 @@ export type HomeStackParamList = {
 };
 
 export type AddStackParamList = {
-  AddMain: undefined;
+  /** `scan` opens the camera; a new number each time. */
+  AddMain: { scan?: number } | undefined;
   ManualAdd: undefined;
   PasteInput: { mode?: 'URL' | 'TEXT' } | undefined;
   ImportProcessing: { importId: string };

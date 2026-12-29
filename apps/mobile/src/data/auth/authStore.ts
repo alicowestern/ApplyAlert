@@ -17,6 +17,8 @@ import { create } from 'zustand';
 import type { AuthSession, AuthUser, EmailCredentialsDto, PasswordResetConfirmDto } from '@applyalert/contracts';
 import { ApiClientError, defaultApiClient } from '../services/api/ApiClient';
 import { opportunityRepository } from '../repository';
+import { clearExtras } from '../extras/extrasStore';
+import { setPendingImport } from '../imports/pendingImportStore';
 import { syncQueue } from '../sync/SyncQueue';
 import { syncService } from '../sync/SyncService';
 import { queryClient } from '../queryClient';
@@ -48,6 +50,8 @@ async function clearLocalData(): Promise<void> {
   syncService.abort();
   syncQueue.clear();
   await opportunityRepository.clear();
+  clearExtras();
+  setPendingImport(null);
   queryClient.clear();
   await refreshReminders(); // Nothing is stored now, so this cancels all of them
 }

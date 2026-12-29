@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, TextInput, ScrollView, TouchableOpacity, Alert } from 'react-native';
+import { StyleSheet, View, ScrollView, TouchableOpacity, Alert } from 'react-native';
 import { ScreenContainer } from '../../../components/ScreenContainer';
 import { Button } from '../../../components/Button';
 import { DateField } from '../../../components/DateField';
+import { ScreenHeader } from '../../../components/ScreenHeader';
+import { TextField } from '../../../components/TextField';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
 import { useCreateOpportunity } from '../../../data/hooks/useOpportunityMutations';
@@ -12,7 +14,6 @@ import { opportunityKeys } from '../../../data/hooks/queryKeys';
 import type { AddStackScreenProps } from '../../../app/navigation/types';
 import { parseLocalDate } from '../../../domain/deadline-utils';
 import { z } from 'zod';
-import { ChevronLeft } from 'lucide-react-native';
 
 const FormSchema = z.object({
   title: z.string().min(1, 'Title is required'),
@@ -102,16 +103,8 @@ export function ManualAddScreen({ navigation }: AddStackScreenProps<'ManualAdd'>
   return (
     <ScreenContainer>
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <ChevronLeft size={20} color={theme.colors.primary[500]} />
-          <Typography variant="body" color={theme.colors.primary[500]}>Back</Typography>
-        </TouchableOpacity>
-
-        <View style={styles.header}>
-          <Typography variant="heading1">Manual Entry</Typography>
-          <Typography variant="bodySmall" color={theme.colors.textSecondary}>
-            Add an opportunity manually
-          </Typography>
+        <ScreenHeader title="Add it yourself" onBack={() => navigation.goBack()} />
+        <View>
           {__DEV__ && (
           <TouchableOpacity 
             style={styles.injectButton} 
@@ -130,51 +123,30 @@ export function ManualAddScreen({ navigation }: AddStackScreenProps<'ManualAdd'>
         </View>
 
         <View style={styles.form}>
-          <View style={styles.inputGroup}>
-            <Typography variant="label">Title *</Typography>
-            <TextInput
-              style={[
-                styles.input, 
-                { borderColor: errors.title ? theme.colors.error : theme.colors.border, color: theme.colors.textPrimary }
-              ]}
-              placeholder="e.g. Summer Internship"
-              placeholderTextColor={theme.colors.textTertiary}
-              value={title}
-              onChangeText={setTitle}
-            />
-            {errors.title && <Typography variant="caption" color={theme.colors.error}>{errors.title}</Typography>}
-          </View>
+          <TextField
+            label="Title *"
+            placeholder="e.g. Summer Internship"
+            value={title}
+            onChangeText={setTitle}
+            error={errors.title}
+          />
 
-          <View style={styles.inputGroup}>
-            <Typography variant="label">Organization</Typography>
-            <TextInput
-              style={[
-                styles.input, 
-                { borderColor: theme.colors.border, color: theme.colors.textPrimary }
-              ]}
-              placeholder="e.g. Google"
-              placeholderTextColor={theme.colors.textTertiary}
-              value={organization}
-              onChangeText={setOrganization}
-            />
-          </View>
+          <TextField
+            label="Organization"
+            placeholder="e.g. Google"
+            value={organization}
+            onChangeText={setOrganization}
+          />
 
-          <View style={styles.inputGroup}>
-            <Typography variant="label">Application URL</Typography>
-            <TextInput
-              style={[
-                styles.input, 
-                { borderColor: errors.url ? theme.colors.error : theme.colors.border, color: theme.colors.textPrimary }
-              ]}
-              placeholder="https://..."
-              placeholderTextColor={theme.colors.textTertiary}
-              value={url}
-              onChangeText={setUrl}
-              keyboardType="url"
-              autoCapitalize="none"
-            />
-            {errors.url && <Typography variant="caption" color={theme.colors.error}>{errors.url}</Typography>}
-          </View>
+          <TextField
+            label="Where to apply"
+            placeholder="https://"
+            value={url}
+            onChangeText={setUrl}
+            keyboardType="url"
+            autoCapitalize="none"
+            error={errors.url}
+          />
 
           <View style={styles.inputGroup}>
             <Typography variant="label">Deadline</Typography>
@@ -183,9 +155,9 @@ export function ManualAddScreen({ navigation }: AddStackScreenProps<'ManualAdd'>
           </View>
 
           <Button
-            title={createOpportunity.isPending ? 'Saving…' : 'Save Opportunity'}
+            title={date ? 'Save and remind me' : 'Save'}
             onPress={handleSave}
-            disabled={createOpportunity.isPending}
+            busy={createOpportunity.isPending}
           />
         </View>
       </ScrollView>
@@ -196,29 +168,12 @@ export function ManualAddScreen({ navigation }: AddStackScreenProps<'ManualAdd'>
 const styles = StyleSheet.create({
   scrollContent: {
     paddingBottom: 40,
-    paddingTop: 16,
-  },
-  backButton: {
-    marginBottom: 16,
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  header: {
-    marginBottom: 32,
   },
   form: {
-    gap: 24,
+    gap: 20,
   },
   inputGroup: {
     gap: 8,
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 15,
   },
   injectButton: {
     marginTop: 12,

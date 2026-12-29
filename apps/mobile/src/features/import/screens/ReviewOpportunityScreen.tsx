@@ -1,20 +1,27 @@
 import React, { useState } from 'react';
-import { StyleSheet, View, TextInput, ScrollView, TouchableOpacity, Alert } from 'react-native';
-import { ScreenContainer } from '../../../components/ScreenContainer';
+import { Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, TouchableOpacity, View, type TextInputProps } from 'react-native';
+import { AlertTriangle, Bell } from 'lucide-react-native';
+import type { DeadlineKind } from '@applyalert/contracts';
 import { Button } from '../../../components/Button';
-import { DateField } from '../../../components/DateField';
+import { Card, CardList } from '../../../components/Card';
+import { useDatePicker } from '../../../components/DateField';
+import { ReminderDays } from '../../../components/ReminderDays';
+import { ScreenContainer } from '../../../components/ScreenContainer';
+import { ScreenHeader } from '../../../components/ScreenHeader';
+import { StickyFooter } from '../../../components/StickyFooter';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
+import { updateExtras } from '../../../data/extras/extrasStore';
 import { useConfirmExtraction } from '../../../data/hooks/useExtractionHooks';
+import { shortDate, weekday } from '../../../domain/deadline-display';
 import { daysUntil, formatLocalDate, parseLocalDate, zonedTimeToUtc } from '../../../domain/deadline-utils';
-import { confidenceLabel, summaryWithChecklists, warningMessages } from '../../../domain/extraction-review';
-import type { DeadlineKind } from '@applyalert/contracts';
+import { confidenceLabel, splitAtDate, summaryWithChecklists, warningMessages } from '../../../domain/extraction-review';
+import { REMINDER_DAYS } from '../../../domain/reminder-plan';
 import type { AddStackScreenProps } from '../../../app/navigation/types';
-import { AlertTriangle, Check, ChevronLeft, Sparkles } from 'lucide-react-native';
 
 export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenProps<'ReviewOpportunity'>) {
   const { extractionId, result, warnings, confidenceLevel } = route.params;
-  const theme = useAppTheme();
+  const { colors, fonts, radius } = useAppTheme();
   const confirmExtraction = useConfirmExtraction();
 
   const candidates = [result.primaryDeadline, ...result.alternativeDeadlines].filter((d) => d !== null);
@@ -23,7 +30,15 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
   const [url, setUrl] = useState(result.applicationUrl ?? '');
   const [deadline, setDeadline] = useState(result.primaryDeadline);
   const [date, setDate] = useState(deadline?.date ?? '');
+  const [reminderDays, setReminderDays] = useState<number[]>([...REMINDER_DAYS]);
+  const { open: openCalendar, inlinePicker } = useDatePicker(date, setDate);
+
   const messages = warningMessages(warnings);
+  if (messages.length === 0 && confidenceLevel !== 'HIGH') messages.push(`${confidenceLabel(confidenceLevel)}. AI can make mistakes.`);
+  const day = parseLocalDate(date);
+  // The quote only supports the date it was found with
+  const evidence = (date === (deadline?.date ?? '') && deadline?.evidence) || null;
+  const quote = evidence && splitAtDate(evidence, date);
 
   const handleSave = () => {
     if (!title.trim()) {
@@ -31,21 +46,15 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
       return;
     }
 
-    const localDate = date.trim();
-    if (localDate && !parseLocalDate(localDate)) {
-      Alert.alert('Check the deadline', 'Choose the date from the calendar.');
-      return;
-    }
-
     // The AI may return HH:mm; storage requires HH:mm:ss
     const time = /^(\d{2}:\d{2})(:\d{2})?$/.exec(deadline?.time ?? '');
-    const localTime = localDate && time ? `${time[1]}${time[2] ?? ':00'}` : null;
+    const localTime = date && time ? `${time[1]}${time[2] ?? ':00'}` : null;
     const aiKind = deadline?.kind;
     let kind: DeadlineKind;
     const timezone = deadline?.timezone || null;
-    const utcInstant = localTime && timezone ? zonedTimeToUtc(localDate, localTime, timezone) : null;
+    const utcInstant = localTime && timezone ? zonedTimeToUtc(date, localTime, timezone) : null;
     // Without an exact moment, treat it as a date so it still sorts and reminds correctly
-    if (localDate) kind = utcInstant ? 'EXACT_INSTANT' : 'DATE_ONLY';
+    if (date) kind = utcInstant ? 'EXACT_INSTANT' : 'DATE_ONLY';
     else kind = aiKind === 'ROLLING' || aiKind === 'CLOSED' ? aiKind : 'NONE_STATED';
 
     confirmExtraction.mutate(
@@ -61,236 +70,197 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
           applicationUrl: url.trim() || null,
           deadline: {
             kind,
-            originalText: localDate || null,
-            localDate: localDate || null,
+            originalText: date || null,
+            localDate: date || null,
             localTime,
             timezone,
             utcInstant,
             confidence: deadline?.confidence ?? 0.8,
             userConfirmed: true,
-            // The quote only supports the date it was found with
-            evidence: (localDate === (deadline?.date ?? '') && deadline?.evidence) || null,
+            evidence,
             alternativeCandidates: [],
           },
-        }
+        },
       },
       {
-        onSuccess: () => {
+        onSuccess: (opportunity) => {
+          if (date) updateExtras(opportunity.id, { reminderDays });
           navigation.popToTop();
-          navigation.navigate('Home', {
-            screen: 'HomeMain',
-          });
+          navigation.navigate('Home', { screen: 'HomeMain' });
         },
-        onError: (err) => {
-          Alert.alert('Error', err.message);
-        }
-      }
+        onError: (err) => Alert.alert('Could not save', err.message),
+      },
     );
   };
 
   return (
-    <ScreenContainer>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
-          <ChevronLeft size={20} color={theme.colors.primary[500]} />
-          <Typography variant="body" color={theme.colors.primary[500]}>Back</Typography>
-        </TouchableOpacity>
+    <ScreenContainer noPadding testID="review-screen">
+      <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
+          <ScreenHeader title="Check the details" onBack={() => navigation.goBack()} />
 
-        <View style={styles.header}>
-          <Typography variant="heading1">Check the details</Typography>
-          <View style={[styles.banner, { backgroundColor: theme.colors.primary[50], borderColor: theme.colors.primary[100] }]}>
-            <Sparkles size={18} color={theme.colors.primary[600]} />
-            <View style={styles.flex}>
-              <Typography variant="label" color={theme.colors.primary[700]}>{confidenceLabel(confidenceLevel)}</Typography>
-              <Typography variant="bodySmall" color={theme.colors.primary[700]}>
-                AI filled this in from your content. Check it before saving.
-              </Typography>
-            </View>
-          </View>
           {messages.map((message) => (
-            <View key={message} style={[styles.banner, styles.warning]}>
-              <AlertTriangle size={18} color="#92400E" />
-              <Typography variant="bodySmall" color="#92400E" style={styles.flex}>{message}</Typography>
+            <View key={message} style={[styles.warning, { backgroundColor: colors.deadline.soon.bg, borderRadius: radius.md }]}>
+              <AlertTriangle size={18} color={colors.deadline.soon.text} />
+              <Typography variant="bodySmall" color={colors.deadline.soon.text} style={styles.flex}>{message}</Typography>
             </View>
           ))}
-        </View>
 
-        <View style={styles.form}>
-          <View style={[styles.deadlineCard, { backgroundColor: theme.colors.primary[50], borderRadius: theme.radius.lg }]}>
-            <Typography variant="label" color={theme.colors.primary[700]}>Deadline</Typography>
-            {date !== '' && <Typography variant="heading2">{timeLeft(date)}</Typography>}
-            <DateField testID="review-date" value={date} onChange={setDate} />
-            {deadline?.time && date === deadline.date && (
-              <Typography variant="bodySmall" color={theme.colors.textSecondary}>
-                {`At ${deadline.time.slice(0, 5)}${deadline.timezone ? ` (${deadline.timezone})` : ''}`}
-              </Typography>
-            )}
-            {candidates.length > 1 && candidates.map((candidate, index) => {
-              const selected = candidate === deadline;
-              return (
-                <TouchableOpacity
-                  key={index}
-                  accessibilityRole="radio"
-                  accessibilityState={{ selected }}
-                  style={[styles.option, { borderColor: selected ? theme.colors.primary[500] : theme.colors.border, backgroundColor: theme.colors.background }]}
-                  onPress={() => {
-                    setDeadline(candidate);
-                    setDate(candidate.date ?? '');
-                  }}
-                >
-                  <Typography variant="label" color={selected ? theme.colors.primary[700] : theme.colors.textPrimary}>
-                    {candidate.date ? formatLocalDate(candidate.date) : 'No fixed date'}
+          <View style={[styles.calendar, { backgroundColor: colors.surfaceElevated, borderRadius: radius.xl }]}>
+            <View style={[styles.calendarTop, { backgroundColor: colors.primary[600] }]}>
+              <Typography variant="subtitle" color={colors.textInverse}>{day ? weekday(day) : 'Deadline'}</Typography>
+              <Typography variant="subtitle" color={colors.textInverse}>{timeLeft(date)}</Typography>
+            </View>
+            <View style={styles.calendarBody}>
+              <View style={styles.dateRow}>
+                <View style={styles.flex}>
+                  <Typography
+                    style={[fonts.headingHeavy, day ? styles.date : styles.noDate]}
+                    adjustsFontSizeToFit
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.1}
+                  >
+                    {day ? shortDate(day) : 'No date'}
                   </Typography>
-                  <Typography variant="bodySmall" color={theme.colors.textSecondary} style={styles.flex}>
-                    {candidate.label ?? (index === 0 ? 'Main deadline' : 'Other date')}
+                  <Typography variant="heading3" color={colors.textSecondary}>
+                    {day ? day.getFullYear() : 'Add one to get reminders'}
                   </Typography>
-                </TouchableOpacity>
-              );
-            })}
-            {deadline?.evidence && (
-              <View style={[styles.quote, { borderLeftColor: theme.colors.primary[500] }]}>
-                <Typography variant="caption" color={theme.colors.textSecondary}>Found in the source</Typography>
-                <Typography variant="body">{`“${deadline.evidence}”`}</Typography>
+                </View>
+                <Button testID="review-date" compact variant="secondary" title={day ? 'Change' : 'Choose'} onPress={openCalendar} />
               </View>
-            )}
+              {inlinePicker}
+
+              {deadline?.time && date === deadline.date && (
+                <Typography variant="body" color={colors.textSecondary}>
+                  {`At ${deadline.time.slice(0, 5)}${deadline.timezone ? ` (${deadline.timezone})` : ''}`}
+                </Typography>
+              )}
+
+              {candidates.length > 1 && candidates.map((candidate, index) => {
+                const selected = candidate === deadline;
+                return (
+                  <TouchableOpacity
+                    key={index}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected }}
+                    style={[styles.option, { borderColor: selected ? colors.primary[500] : colors.border, borderRadius: radius.md }]}
+                    onPress={() => {
+                      setDeadline(candidate);
+                      setDate(candidate.date ?? '');
+                    }}
+                  >
+                    <Typography variant="label" color={selected ? colors.primary[700] : colors.textPrimary}>
+                      {candidate.date ? formatLocalDate(candidate.date) : 'No fixed date'}
+                    </Typography>
+                    <Typography variant="bodySmall" color={colors.textSecondary} style={styles.flex}>
+                      {candidate.label ?? (index === 0 ? 'Main deadline' : 'Other date')}
+                    </Typography>
+                  </TouchableOpacity>
+                );
+              })}
+
+              {evidence && (
+                <View style={[styles.quote, { backgroundColor: colors.surface, borderRadius: radius.md }]}>
+                  <Typography variant="body" style={styles.quoteText}>
+                    {'“'}
+                    {quote ? (
+                      <>
+                        {quote.before}
+                        <Typography variant="body" color={colors.hero.ink} style={[fonts.semiBold, { backgroundColor: colors.highlight }]}>{` ${quote.date} `}</Typography>
+                        {quote.after}
+                      </>
+                    ) : evidence}
+                    {'”'}
+                  </Typography>
+                  <Typography variant="bodySmall" color={colors.textSecondary}>AI found this in your content</Typography>
+                </View>
+              )}
+
+              {day && (
+                <TouchableOpacity testID="review-date-clear" accessibilityRole="button" hitSlop={12} onPress={() => setDate('')} style={styles.remove}>
+                  <Typography variant="label" color={colors.textSecondary}>It has no deadline</Typography>
+                </TouchableOpacity>
+              )}
+            </View>
           </View>
 
-          <View style={styles.inputGroup}>
-            <Typography variant="label">Title *</Typography>
-            <TextInput
-              style={[
-                styles.input, 
-                { borderColor: theme.colors.border, color: theme.colors.textPrimary }
-              ]}
-              value={title}
-              onChangeText={setTitle}
-              multiline
-              submitBehavior="blurAndSubmit"
-            />
-          </View>
+          <CardList>
+            <InlineField label="Title" value={title} onChangeText={setTitle} placeholder="Give it a name" multiline submitBehavior="blurAndSubmit" />
+            <InlineField label="Organization" value={organization} onChangeText={setOrganization} placeholder="Who offers it" />
+            <InlineField label="Where to apply" value={url} onChangeText={setUrl} placeholder="https://" keyboardType="url" autoCapitalize="none" autoCorrect={false} multiline submitBehavior="blurAndSubmit" />
+          </CardList>
 
-          <View style={styles.inputGroup}>
-            <Typography variant="label">Organization</Typography>
-            <TextInput
-              style={[
-                styles.input, 
-                { borderColor: theme.colors.border, color: theme.colors.textPrimary }
-              ]}
-              value={organization}
-              onChangeText={setOrganization}
-            />
-          </View>
+          {date !== '' && <ReminderDays value={reminderDays} onChange={setReminderDays} />}
 
-          <View style={styles.inputGroup}>
-            <Typography variant="label">Where to apply</Typography>
-            <TextInput
-              style={[
-                styles.input, 
-                { borderColor: theme.colors.border, color: theme.colors.textPrimary }
-              ]}
-              value={url}
-              onChangeText={setUrl}
-              keyboardType="url"
-              autoCapitalize="none"
-            />
-          </View>
-
-          <Checklist title="Documents to prepare" items={result.requiredDocuments} />
-          <Checklist title="Who can apply" items={result.eligibility} />
-        </View>
-      </ScrollView>
-      <View style={[styles.footer, { borderTopColor: theme.colors.border }]}>
+          <List title="Documents to prepare" items={result.requiredDocuments} />
+          <List title="Who can apply" items={result.eligibility} />
+        </ScrollView>
+      </KeyboardAvoidingView>
+      <StickyFooter>
         <Button
           testID="review-save"
-          title={confirmExtraction.isPending ? 'Saving…' : date ? 'Save and remind me' : 'Save'}
-          Icon={Check}
+          title={date ? 'Save and remind me' : 'Save'}
+          Icon={date ? Bell : undefined}
           onPress={handleSave}
-          disabled={confirmExtraction.isPending}
+          busy={confirmExtraction.isPending}
         />
-      </View>
+      </StickyFooter>
     </ScreenContainer>
   );
 }
 
 function timeLeft(date: string): string {
   const days = daysUntil(date);
-  if (days === null) return 'Choose the right date';
+  if (days === null) return '';
   if (days < 0) return 'This date has passed';
   if (days === 0) return 'Due today';
   return days === 1 ? '1 day left' : `${days} days left`;
 }
 
-function Checklist({ title, items }: { title: string; items: readonly string[] }) {
+function InlineField({ label, ...input }: TextInputProps & { label: string }) {
+  const { colors, fonts } = useAppTheme();
+  return (
+    <View style={styles.field}>
+      <Typography variant="bodySmall" color={colors.textSecondary}>{label}</Typography>
+      <TextInput
+        accessibilityLabel={label}
+        placeholderTextColor={colors.textTertiary}
+        style={[styles.fieldInput, fonts.semiBold, { color: colors.textPrimary }]}
+        {...input}
+      />
+    </View>
+  );
+}
+
+function List({ title, items }: { title: string; items: readonly string[] }) {
   if (items.length === 0) return null;
   return (
-    <View style={styles.inputGroup}>
-      <Typography variant="label">{title}</Typography>
-      {items.map((item) => <Typography key={item} variant="body">{`•  ${item}`}</Typography>)}
+    <View style={styles.list}>
+      <Typography variant="heading3" style={styles.listTitle}>{title}</Typography>
+      <Card style={styles.listCard}>
+        {items.map((item) => <Typography key={item} variant="body">{`•  ${item}`}</Typography>)}
+      </Card>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingBottom: 24,
-    paddingTop: 16,
-  },
-  backButton: {
-    marginBottom: 16,
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  header: {
-    marginBottom: 20,
-  },
-  banner: {
-    flexDirection: 'row',
-    gap: 10,
-    padding: 12,
-    borderRadius: 8,
-    borderWidth: 1,
-    marginTop: 12,
-  },
-  warning: {
-    backgroundColor: '#FEF3C7',
-    borderColor: '#FDE68A',
-  },
-  flex: {
-    flex: 1,
-  },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 12,
-  },
-  quote: {
-    borderLeftWidth: 3,
-    paddingLeft: 12,
-    paddingVertical: 4,
-  },
-  form: {
-    gap: 24,
-  },
-  inputGroup: {
-    gap: 8,
-  },
-  input: {
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 15,
-  },
-  deadlineCard: {
-    padding: 16,
-    gap: 10,
-  },
-  footer: {
-    paddingVertical: 12,
-    borderTopWidth: 1,
-  },
+  flex: { flex: 1 },
+  content: { paddingHorizontal: 16, paddingBottom: 28, gap: 16 },
+  warning: { flexDirection: 'row', gap: 10, padding: 14 },
+  calendar: { overflow: 'hidden' },
+  calendarTop: { flexDirection: 'row', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingVertical: 12 },
+  calendarBody: { padding: 20, gap: 14 },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  date: { fontSize: 56, lineHeight: 64, letterSpacing: -2 },
+  noDate: { fontSize: 36, lineHeight: 44, letterSpacing: -1 },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 2, padding: 12, minHeight: 48 },
+  quote: { padding: 16, gap: 8 },
+  quoteText: { fontSize: 16, lineHeight: 25 },
+  remove: { alignSelf: 'flex-start' },
+  field: { paddingVertical: 12 },
+  fieldInput: { fontSize: 17, lineHeight: 23, padding: 0, paddingTop: 3, minHeight: 28 },
+  list: { gap: 10 },
+  listTitle: { paddingHorizontal: 6 },
+  listCard: { gap: 8 },
 });

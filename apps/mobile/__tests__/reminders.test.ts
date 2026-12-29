@@ -1,10 +1,10 @@
-import notifee from 'react-native-notify-kit';
+import notifee, { EventType } from 'react-native-notify-kit';
 import type { Deadline, Opportunity } from '@applyalert/contracts';
 import { zonedTimeToUtc } from '../src/domain/deadline-utils';
-import { MAX_PLANNED, planReminders } from '../src/domain/reminder-plan';
+import { MAX_PLANNED, planReminders, tonight } from '../src/domain/reminder-plan';
 import { opportunityRepository } from '../src/data/repository';
 import { setReminderPreferences } from '../src/data/reminders/reminderStore';
-import { refreshReminders } from '../src/services/notifications/NotificationScheduler';
+import { handleNotificationEvent, refreshReminders } from '../src/services/notifications/NotificationScheduler';
 
 const now = new Date(2026, 9, 1, 12); // Local time, so results don't depend on the test machine
 const prefs = { enabled: true, hour: 9 };
@@ -27,8 +27,31 @@ function opportunity(n: number, deadline: Partial<Deadline>, extra: Partial<Oppo
 describe('planReminders', () => {
   it('uses the local hour on calendar days before the deadline', () => {
     expect(planReminders([opportunity(1, {})], prefs, now).map((r) => r.timestamp)).toEqual([
-      at(11, 1), at(11, 17), at(11, 24), at(11, 28), at(11, 30), at(12, 1),
+      at(11, 17), at(11, 24), at(11, 28), at(11, 30), at(12, 1),
     ]);
+  });
+
+  it('uses the days chosen for an opportunity, and always the last day', () => {
+    const item = opportunity(1, {});
+    const plan = planReminders([item], prefs, now, { [item.id]: { reminderDays: [7] } });
+    expect(plan.map((r) => r.timestamp)).toEqual([at(11, 24), at(12, 1)]);
+  });
+
+  it('says when it closes and what is left to do', () => {
+    const item = opportunity(1, {}, { summary: 'Documents to prepare\n• CV' });
+    const bodies = (checklist?: { title: string; done: boolean }[]) =>
+      planReminders([item], prefs, now, { [item.id]: { checklist } }).map((r) => r.body);
+    expect(bodies()[2]).toBe('Grant 1 closes Tuesday. You have 2 things left to do.');
+    expect(bodies([{ title: 'CV', done: true }])).toContain('Grant 1 closes today.');
+  });
+
+  it('adds a reminder for tonight, before the deadline itself', () => {
+    const item = opportunity(1, { localDate: '2026-10-01' });
+    const snoozed = (time: number) => planReminders([item], prefs, now, { [item.id]: { snoozedUntil: time } });
+    expect(tonight(item.deadline, now)).toBe(at(10, 1, 20));
+    expect(snoozed(at(10, 1, 20)).map((r) => [r.timestamp, r.title])).toEqual([[at(10, 1, 20), 'Deadline today']]);
+    expect(snoozed(at(10, 2, 1))).toEqual([]);
+    expect(tonight(item.deadline, new Date(2026, 9, 1, 23))).toBe(at(10, 1, 23) + 30 * 60 * 1000);
   });
 
   it('skips times that have passed', () => {
@@ -57,7 +80,7 @@ describe('planReminders', () => {
   it('keeps the soonest reminders within the device limit', () => {
     const plan = planReminders(Array.from({ length: 30 }, (_, i) => opportunity(i, {})), prefs, now);
     expect(plan).toHaveLength(MAX_PLANNED);
-    expect(plan[0]!.timestamp).toBe(at(11, 1));
+    expect(plan[0]!.timestamp).toBe(at(11, 17));
   });
 });
 
@@ -69,7 +92,7 @@ describe('scheduling on the device', () => {
     const item = future(1);
     await opportunityRepository.create(item);
     await refreshReminders();
-    expect(await scheduled()).toBe(6);
+    expect(await scheduled()).toBe(5);
 
     jest.mocked(notifee.createTriggerNotification).mockClear();
     await refreshReminders();
@@ -77,8 +100,8 @@ describe('scheduling on the device', () => {
 
     setReminderPreferences({ hour: 18 });
     await refreshReminders();
-    expect(notifee.createTriggerNotification).toHaveBeenCalledTimes(6);
-    expect(await scheduled()).toBe(6);
+    expect(notifee.createTriggerNotification).toHaveBeenCalledTimes(5);
+    expect(await scheduled()).toBe(5);
 
     await opportunityRepository.update({ ...item, status: 'APPLIED' });
     await refreshReminders();
@@ -90,7 +113,18 @@ describe('scheduling on the device', () => {
     await refreshReminders();
     jest.spyOn(opportunityRepository, 'listAll').mockResolvedValueOnce({ ok: false, error: new Error('x') });
     await refreshReminders();
-    expect(await scheduled()).toBe(6);
+    expect(await scheduled()).toBe(5);
+  });
+
+  it('schedules one more when "Remind me tonight" is tapped', async () => {
+    const item = future(3);
+    await opportunityRepository.create(item);
+    await refreshReminders();
+    const before = await scheduled();
+    const notification = { id: `${item.id}:7`, data: { opportunityId: item.id } };
+    await handleNotificationEvent({ type: EventType.ACTION_PRESS, detail: { notification, pressAction: { id: 'tonight' } } } as any);
+    expect(await scheduled()).toBe(before + 1);
+    expect(notifee.cancelDisplayedNotification).toHaveBeenCalledWith(notification.id);
   });
 });
 

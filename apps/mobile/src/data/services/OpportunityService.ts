@@ -12,6 +12,7 @@ import type { Opportunity, ApplicationStatus } from '@applyalert/contracts';
 import { ok, err, type Result } from '../../types/result';
 import { opportunityRepository } from '../repository';
 import { applyStatusTransition } from '../../domain/status-transitions';
+import { removeExtras } from '../extras/extrasStore';
 import { syncQueue } from '../sync/SyncQueue';
 import { syncService } from '../sync/SyncService';
 
@@ -156,6 +157,7 @@ export class OpportunityService {
   async deleteOpportunity(id: string): Promise<Result<void>> {
     const deleteResult = await opportunityRepository.delete(id);
     if (!deleteResult.ok) return err(deleteResult.error);
+    removeExtras(id);
 
     syncQueue.enqueue({
       type: 'DELETE',

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { AppState } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { opportunityRepository } from '../../data/repository';
+import { useExtrasStore } from '../../data/extras/extrasStore';
 import { useReminderStore } from '../../data/reminders/reminderStore';
 import { checkInitialNotification, refreshReminders } from './NotificationScheduler';
 
@@ -9,11 +10,12 @@ import { checkInitialNotification, refreshReminders } from './NotificationSchedu
 export function ReminderCoordinator() {
   const navigation = useNavigation<any>();
   const preferences = useReminderStore((s) => s.preferences);
+  const extras = useExtrasStore((s) => s.extras);
   const openedId = useReminderStore((s) => s.openedOpportunityId);
 
   useEffect(() => {
     refreshReminders();
-  }, [preferences]);
+  }, [preferences, extras]);
 
   useEffect(() => {
     checkInitialNotification().catch(() => undefined);

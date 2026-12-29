@@ -1,3 +1,30 @@
 <resources>
     <string name="app_name">ApplyAlert</string>
+
+    <string name="widget_deadlines_name">Next deadlines</string>
+    <string name="widget_deadlines_description">Your next deadline and the two after it</string>
+    <string name="widget_next_name">Next deadline</string>
+    <string name="widget_next_description">How many days are left</string>
+    <string name="widget_scan_name">Scan a poster</string>
+    <string name="widget_scan_description">Take a photo and add its deadline</string>
+    <string name="widget_scan_text">Add its deadline</string>
+    <string name="widget_empty_title">No deadlines ahead</string>
+    <string name="widget_empty_text">Open ApplyAlert to add one</string>
+    <plurals name="widget_days_left">
+        <item quantity="one">day left</item>
+        <item quantity="other">days left</item>
+    </plurals>
+    <plurals name="widget_days">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <string name="widget_sample_days" translatable="false">3</string>
+    <string name="widget_sample_days_word" translatable="false">days</string>
+    <string name="widget_sample_left" translatable="false">days left</string>
+    <string name="widget_sample_title" translatable="false">Summer scholarship</string>
+    <string name="widget_sample_date" translatable="false">Friday</string>
+    <string name="widget_sample_days1" translatable="false">8</string>
+    <string name="widget_sample_title1" translatable="false">Design internship</string>
+    <string name="widget_sample_days2" translatable="false">21</string>
+    <string name="widget_sample_title2" translatable="false">Travel grant</string>
 </resources>

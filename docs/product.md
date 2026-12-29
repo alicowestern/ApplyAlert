@@ -66,7 +66,9 @@ Opportunity discovered
 
 ## Reminder Strategy
 
-Reminders come 30, 14, 7, 3 and 1 day before the deadline, and on the day itself, at an hour the user chooses (09:00 by default, local time). When the exact deadline time is known and early, the last one moves to two hours before it.
+Reminders come 14, 7, 3 and 1 day before the deadline, and on the day itself, at an hour the user chooses (09:00 by default, local time). When the exact deadline time is known and early, the last one moves to two hours before it. Users can choose which days to be reminded for each opportunity; the last day is always included. "Remind me tonight" on a notification adds one more at 20:00.
+
+Reminder choices and checklist ticks are stored only on the phone for now. The checklist itself starts from the documents the AI found, which are synced as part of the summary.
 
 Marking an opportunity **Applied** cancels all future reminders.
 

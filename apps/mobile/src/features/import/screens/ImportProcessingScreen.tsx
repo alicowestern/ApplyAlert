@@ -1,330 +1,176 @@
-import React, { useEffect, useState } from 'react';
-import {
-  StyleSheet,
-  View,
-  ActivityIndicator,
-  TouchableOpacity,
-  ScrollView,
-} from 'react-native';
-import { ScreenContainer } from '../../../components/ScreenContainer';
+import React, { useEffect } from 'react';
+import { ActivityIndicator, ScrollView, StatusBar, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { useIsFocused } from '@react-navigation/native';
+import { Check, CircleX, TriangleAlert } from 'lucide-react-native';
 import { Typography } from '../../../components/Typography';
 import { useAppTheme } from '../../../hooks/useAppTheme';
-import { useImport, useCancelImport } from '../../../data/hooks/useImportHooks';
-import { useExtraction, useTriggerExtraction } from '../../../data/hooks/useExtractionHooks';
+import { useImportFlow } from '../../../data/hooks/useImportFlow';
+import { useCancelImport } from '../../../data/hooks/useImportHooks';
+import { setPendingImport } from '../../../data/imports/pendingImportStore';
+import { parseLocalDate } from '../../../domain/deadline-utils';
 import type { AddStackScreenProps } from '../../../app/navigation/types';
-import {
-  AlertTriangle,
-  Check,
-  XCircle,
-  RefreshCw,
-  Slash,
-} from 'lucide-react-native';
+import { ScanningPaper } from '../components/ScanningPaper';
 
-export function ImportProcessingScreen({
-  route,
-  navigation,
-}: AddStackScreenProps<'ImportProcessing'>) {
+/** Long enough to see the date that was found. */
+const SHOW_DATE_MS = 900;
+
+export function ImportProcessingScreen({ route, navigation }: AddStackScreenProps<'ImportProcessing'>) {
   const { importId } = route.params;
-  const theme = useAppTheme();
-
-  const { data: imp, isLoading } = useImport(importId);
+  const { colors: { hero } } = useAppTheme();
+  const isFocused = useIsFocused();
   const cancelImport = useCancelImport();
+  const { phase, message, extraction, retry } = useImportFlow(importId);
 
-  const [extractionId, setExtractionId] = useState<string | undefined>();
-  const triggerExtraction = useTriggerExtraction();
-  const { data: ext } = useExtraction(extractionId);
-  const extractionError = triggerExtraction.error?.message ?? (ext?.status === 'FAILED' ? ext.errorMessage : null);
+  const found = phase === 'ready' ? parseLocalDate(extraction?.result?.primaryDeadline?.date ?? '') : null;
+  const foundDate = found && found.toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' });
 
-  const isIngesting = isLoading || imp?.status === 'PENDING' || imp?.status === 'PROCESSING';
-  const isExtracting = ext?.status === 'PENDING' || ext?.status === 'PROCESSING' || (imp?.status === 'READY_FOR_EXTRACTION' && !ext && !triggerExtraction.isError);
-  
+  // Nothing to decide here once the AI is done, so go on to the review
   useEffect(() => {
-    if (imp?.status === 'READY_FOR_EXTRACTION' && triggerExtraction.isIdle) {
-      // Trigger extraction
-      triggerExtraction.mutate(imp.id, {
-        onSuccess: (data) => {
-          setExtractionId(data.id);
-        },
-        onError: (err) => {
-          console.error('Extraction trigger failed', err);
-        }
-      });
-    }
-  }, [imp?.status, imp?.id, triggerExtraction]);
+    if (phase !== 'ready' || !extraction?.result) return;
+    const { id, result, warnings, confidenceLevel } = extraction;
+    const timer = setTimeout(
+      () => navigation.replace('ReviewOpportunity', { extractionId: id, result, warnings, confidenceLevel }),
+      foundDate ? SHOW_DATE_MS : 0,
+    );
+    return () => clearTimeout(timer);
+  }, [phase, extraction, foundDate, navigation]);
 
-  // Nothing to decide here once the AI is done, so go straight to the review
-  useEffect(() => {
-    if (ext?.status !== 'READY_FOR_REVIEW' || !ext.result) return;
-    const { id, result, warnings, confidenceLevel } = ext;
-    navigation.replace('ReviewOpportunity', { extractionId: id, result, warnings, confidenceLevel });
-  }, [ext, navigation]);
-
-  const handleCancel = () => {
-    if (imp?.id) {
-      cancelImport.mutate(imp.id);
-    }
+  const leave = () => {
+    navigation.popToTop();
+    navigation.navigate('Home', { screen: 'HomeMain' });
+  };
+  const keepGoing = () => {
+    setPendingImport(importId);
+    leave();
   };
 
-  const handleRetry = () => {
-    if (imp?.status === 'FAILED') {
-      navigation.replace('PasteInput');
-      return;
-    }
-    // The content was read fine, so run only the AI again; the effect above starts it
-    setExtractionId(undefined);
-    triggerExtraction.reset();
-  };
+  const working = phase === 'reading' || phase === 'finding' || phase === 'ready';
+  const failed = phase === 'unreadable' || phase === 'aiFailed';
 
   return (
-    <ScreenContainer testID="import-processing-screen">
-      <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Header */}
-        <View style={styles.header}>
-          <Typography variant="heading2">Adding your opportunity</Typography>
-        </View>
-
-        {/* Dynamic State Display */}
-        {(isIngesting || isExtracting) && (
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.border },
-            ]}
-          >
-            <View style={styles.steps}>
-              <Step title="Reading your content" state={isIngesting ? 'active' : 'done'} />
-              <Step title="Finding the deadline" state={isIngesting ? 'waiting' : 'active'} />
-              <Step title="Ready for you to check" state="waiting" />
+    <SafeAreaView testID="import-processing-screen" style={[styles.screen, { backgroundColor: hero.bg }]}>
+      {isFocused && <StatusBar barStyle="light-content" />}
+      <ScrollView contentContainerStyle={styles.content}>
+        {working && (
+          <>
+            <View style={styles.heading}>
+              <Typography variant="heading1" color={hero.text} accessibilityRole="header">Finding your deadline</Typography>
+              <Typography variant="body" color={hero.muted}>
+                {phase === 'reading' ? 'A slow website can take up to a minute.' : 'This usually takes a few seconds.'}
+              </Typography>
             </View>
-            <Typography
-              variant="bodySmall"
-              color={theme.colors.textSecondary}
-              style={styles.statusSubtitle}
-            >
-              {isIngesting 
-                ? 'Opening the source and picking out the text. A slow website can take up to a minute.'
-                : 'AI is looking for the deadline, who can apply, and the documents you need. This usually takes a few seconds.'}
-            </Typography>
+            <ScanningPaper foundDate={foundDate} />
+            <View style={styles.steps}>
+              <Step title="Reading your content" state={phase === 'reading' ? 'active' : 'done'} />
+              <Step
+                title="Finding the deadline, eligibility and documents"
+                state={phase === 'reading' ? 'waiting' : phase === 'finding' ? 'active' : 'done'}
+              />
+              <Step title="Ready for you to check" state={phase === 'ready' ? 'done' : 'waiting'} />
+            </View>
+          </>
+        )}
 
-            {isIngesting && (
-              <TouchableOpacity
-                testID="cancel-import-button"
-                style={[
-                  styles.cancelButton,
-                  { borderColor: theme.colors.border, borderRadius: theme.radius.sm },
-                ]}
-                onPress={handleCancel}
-                disabled={cancelImport.isPending}
-              >
-                <Slash size={16} color={theme.colors.textSecondary} style={{ marginRight: 6 }} />
-                <Typography variant="caption" color={theme.colors.textSecondary}>
-                  Cancel Import
-                </Typography>
-              </TouchableOpacity>
+        {!working && (
+          <View style={styles.problem}>
+            <View style={[styles.problemIcon, { backgroundColor: hero.button }]}>
+              {failed ? <TriangleAlert size={36} color={hero.soon} /> : <CircleX size={36} color={hero.muted} />}
+            </View>
+            <Typography variant="heading1" color={hero.text} align="center">
+              {phase === 'unreadable' && 'We could not read this'}
+              {phase === 'aiFailed' && 'The AI could not finish'}
+              {phase === 'cancelled' && 'Import cancelled'}
+            </Typography>
+            {failed && (
+              <Typography variant="body" color={hero.muted} align="center">{message ?? 'Something went wrong.'}</Typography>
             )}
           </View>
         )}
-
-        {(imp?.status === 'FAILED' || extractionError) && imp && (
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.error },
-            ]}
-          >
-            <View style={[styles.iconCircle, { backgroundColor: '#FEE2E2' }]}>
-              <AlertTriangle size={36} color={theme.colors.error} />
-            </View>
-            <Typography variant="heading2" style={styles.statusTitle}>
-              {imp?.status === 'FAILED' ? 'We could not read this' : 'The AI could not finish'}
-            </Typography>
-            <Typography
-              variant="bodySmall"
-              color={theme.colors.textSecondary}
-              style={styles.statusSubtitle}
-            >
-              {imp?.status === 'FAILED' ? imp.errorMessage : extractionError || 'An error occurred.'}
-            </Typography>
-
-            <View style={styles.errorActions}>
-              <TouchableOpacity
-                testID="retry-import-button"
-                style={[
-                  styles.actionButton,
-                  { backgroundColor: theme.colors.primary[600], borderRadius: theme.radius.md },
-                ]}
-                onPress={handleRetry}
-              >
-                <RefreshCw size={18} color="#FFFFFF" style={{ marginRight: 8 }} />
-                <Typography variant="heading3" color="#FFFFFF">
-                  Try Again
-                </Typography>
-              </TouchableOpacity>
-
-              <TouchableOpacity
-                testID="manual-entry-fallback"
-                style={[
-                  styles.secondaryButton,
-                  { borderColor: theme.colors.border, borderRadius: theme.radius.md },
-                ]}
-                onPress={() => navigation.replace('ManualAdd')}
-              >
-                <Typography variant="body" color={theme.colors.textPrimary}>
-                  Enter Manually
-                </Typography>
-              </TouchableOpacity>
-            </View>
-          </View>
-        )}
-
-        {imp?.status === 'CANCELLED' && (
-          <View
-            style={[
-              styles.card,
-              { backgroundColor: theme.colors.surfaceElevated, borderColor: theme.colors.border },
-            ]}
-          >
-            <View style={[styles.iconCircle, { backgroundColor: '#F3F4F6' }]}>
-              <XCircle size={36} color={theme.colors.textSecondary} />
-            </View>
-            <Typography variant="heading2" style={styles.statusTitle}>
-              Import Cancelled
-            </Typography>
-            <Typography
-              variant="bodySmall"
-              color={theme.colors.textSecondary}
-              style={styles.statusSubtitle}
-            >
-              This import was cancelled before completion.
-            </Typography>
-
-            <TouchableOpacity
-              style={[
-                styles.actionButton,
-                { backgroundColor: theme.colors.primary[600], borderRadius: theme.radius.md },
-              ]}
-              onPress={() => navigation.replace('AddMain')}
-            >
-              <Typography variant="heading3" color="#FFFFFF">
-                Return to Add
-              </Typography>
-            </TouchableOpacity>
-          </View>
-        )}
       </ScrollView>
-    </ScreenContainer>
+
+      <View style={styles.actions}>
+        {working && <Action testID="keep-going" title="Keep going in the background" onPress={keepGoing} />}
+        {phase === 'reading' && (
+          <Action
+            testID="cancel-import-button"
+            title="Cancel"
+            plain
+            onPress={() => cancelImport.mutate(importId)}
+            disabled={cancelImport.isPending}
+          />
+        )}
+        {failed && (
+          <>
+            <Action
+              testID="retry-import-button"
+              title="Try again"
+              main
+              onPress={() => (phase === 'unreadable' ? navigation.replace('PasteInput') : retry())}
+            />
+            <Action testID="manual-entry-fallback" title="Enter it myself" onPress={() => navigation.replace('ManualAdd')} />
+            <Action title="Close" plain onPress={leave} />
+          </>
+        )}
+        {phase === 'cancelled' && <Action title="Back to Add" main onPress={() => navigation.popToTop()} />}
+      </View>
+    </SafeAreaView>
   );
 }
 
 function Step({ title, state }: { title: string; state: 'done' | 'active' | 'waiting' }) {
-  const theme = useAppTheme();
+  const { colors: { hero } } = useAppTheme();
   return (
-    <View style={styles.step} accessible accessibilityLabel={title} accessibilityState={{ busy: state === 'active' }}>
-      <View style={[styles.stepIcon, { backgroundColor: state === 'done' ? theme.colors.primary[600] : theme.colors.neutral[100] }]}>
-        {state === 'done' && <Check size={16} color={theme.colors.textInverse} />}
-        {state === 'active' && <ActivityIndicator size="small" color={theme.colors.primary[600]} />}
-      </View>
-      <Typography variant="subtitle" color={state === 'waiting' ? theme.colors.textSecondary : theme.colors.textPrimary}>
-        {title}
-      </Typography>
+    <View style={styles.step} accessible accessibilityLabel={title} accessibilityState={{ busy: state === 'active', checked: state === 'done' }}>
+      {state === 'active' ? (
+        <ActivityIndicator style={styles.stepIcon} color={hero.soon} />
+      ) : (
+        <View style={[styles.stepIcon, state === 'done' ? { backgroundColor: hero.later } : [styles.stepWaiting, { borderColor: hero.tick }]]}>
+          {state === 'done' && <Check size={17} strokeWidth={3} color={hero.ink} />}
+        </View>
+      )}
+      <Typography variant="subtitle" color={state === 'waiting' ? hero.muted : hero.text} style={styles.stepTitle}>{title}</Typography>
     </View>
   );
 }
 
+interface ActionProps {
+  title: string;
+  onPress: () => void;
+  main?: boolean;
+  plain?: boolean;
+  disabled?: boolean;
+  testID?: string;
+}
+
+/** Buttons for the dark background. */
+function Action({ title, onPress, main, plain, disabled, testID }: ActionProps) {
+  const { colors: { hero } } = useAppTheme();
+  return (
+    <TouchableOpacity
+      testID={testID}
+      accessibilityRole="button"
+      activeOpacity={0.8}
+      onPress={onPress}
+      disabled={disabled}
+      style={[styles.action, !plain && { backgroundColor: main ? hero.soon : hero.button }]}
+    >
+      <Typography variant="button" color={main ? hero.ink : hero.text}>{title}</Typography>
+    </TouchableOpacity>
+  );
+}
+
 const styles = StyleSheet.create({
-  scrollContent: {
-    paddingVertical: 16,
-    paddingBottom: 40,
-  },
-  header: {
-    marginBottom: 20,
-  },
-  card: {
-    borderWidth: 1,
-    borderRadius: 12,
-    padding: 24,
-    alignItems: 'center',
-    marginVertical: 8,
-  },
-  steps: {
-    alignSelf: 'stretch',
-    gap: 16,
-    marginBottom: 20,
-  },
-  step: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  stepIcon: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  iconCircle: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: 16,
-  },
-  statusTitle: {
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  statusSubtitle: {
-    textAlign: 'center',
-    lineHeight: 20,
-    marginBottom: 20,
-    paddingHorizontal: 16,
-  },
-  cancelButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
-    marginTop: 8,
-  },
-  detailsBox: {
-    width: '100%',
-    borderWidth: 1,
-    borderRadius: 8,
-    padding: 16,
-    marginVertical: 16,
-    gap: 10,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  errorCodeBadge: {
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 6,
-    marginBottom: 20,
-  },
-  errorActions: {
-    width: '100%',
-    gap: 12,
-  },
-  actionButton: {
-    width: '100%',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-  },
-  secondaryButton: {
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 14,
-    borderWidth: 1,
-  },
+  screen: { flex: 1 },
+  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 28, paddingBottom: 16, gap: 24 },
+  heading: { gap: 6 },
+  steps: { gap: 18 },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 16 },
+  stepIcon: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  stepWaiting: { borderWidth: 2 },
+  stepTitle: { flex: 1 },
+  problem: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12 },
+  problemIcon: { width: 80, height: 80, borderRadius: 28, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
+  actions: { paddingHorizontal: 24, paddingBottom: 16, gap: 8 },
+  action: { minHeight: 56, borderRadius: 20, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
 });

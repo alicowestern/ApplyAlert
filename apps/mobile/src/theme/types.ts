@@ -2,13 +2,13 @@
  * Theme type definitions for ApplyAlert.
  */
 
-import type { colors, spacing, radius, typography, shadows } from './tokens';
+import type { Colors, fonts, radius, spacing, typography } from './tokens';
 
 export interface AppTheme {
-  colors: typeof colors;
+  colors: Colors;
   spacing: typeof spacing;
   radius: typeof radius;
+  fonts: typeof fonts;
   typography: typeof typography;
-  shadows: typeof shadows;
   isDark: boolean;
 }
