@@ -70,6 +70,17 @@ Create an app at <https://developer.linkedin.com>, add "Sign In with LinkedIn us
 
    Upload `app/build/outputs/bundle/release/app-release.aab` to Google Play.
 
+### Test releases on GitHub
+
+Push an annotated tag. GitHub builds the app and publishes it (`.github/workflows/release.yml`):
+
+```bash
+git tag -a v1.0.0-beta.3 -m "ApplyAlert test version 3" -m "- What changed"
+git push origin v1.0.0-beta.3
+```
+
+The newest one is always at <https://github.com/alicowestern/ApplyAlert/releases/latest/download/ApplyAlert.apk>.
+
 ## 3. Google Play
 
 - Privacy policy: `https://<API_DOMAIN>/privacy`. The name, email and text are in `apps/api/src/modules/site/pages.ts`; update them when the data you collect or the providers change.
