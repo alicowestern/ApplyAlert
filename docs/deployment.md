@@ -35,6 +35,7 @@ The API applies database migrations when it starts. HTTPS certificates are autom
 
 In the Google Cloud console, set up Google Auth Platform, then create a **Web application** client with
 `https://<API_DOMAIN>/api/v1/auth/google/callback` as authorized redirect URI. Put the ID and secret in `.env`.
+On its Branding page, use `https://<API_DOMAIN>/` as home page and `https://<API_DOMAIN>/privacy` as privacy policy.
 Until the app is published there, only the listed test users can sign in.
 
 ### LinkedIn sign-in (optional)
@@ -71,8 +72,8 @@ Create an app at <https://developer.linkedin.com>, add "Sign In with LinkedIn us
 
 ## 3. Google Play
 
-- Host the privacy policy (draft: [privacy-policy.md](privacy-policy.md)) on a public page.
-- Give Google a web page explaining how to request account deletion. It can be a section of the privacy policy. In the app it is under Settings → Delete account.
+- Privacy policy: `https://<API_DOMAIN>/privacy`. The name, email and text are in `apps/api/src/modules/site/pages.ts`; update them when the data you collect or the providers change.
+- Account deletion page: `https://<API_DOMAIN>/privacy#delete`. In the app it is under Settings → Delete account.
 - Fill in the Data safety form: email address, name (Google or LinkedIn), user content and files; encrypted in transit; deletion available.
 - Provide a test account for the reviewers.
 - Run a closed test before production.

@@ -122,6 +122,13 @@ describe('API (e2e)', () => {
     rmSync(uploadDir, { recursive: true, force: true });
   });
 
+  it('serves the public pages without sign-in', async () => {
+    const page = (path: string) => request(app.getHttpServer()).get(path).expect(200).expect('Content-Type', /html/);
+    expect((await page('/')).text).toContain('href="/privacy"');
+    expect((await page('/privacy')).text).toContain('Deleting your data');
+    await request(app.getHttpServer()).get('/api/v1/privacy').expect(404);
+  });
+
   describe('email sign-in', () => {
     it('registers, signs in case-insensitively, and never returns or stores secrets', async () => {
       const { email, id } = await register();

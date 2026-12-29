@@ -5,6 +5,7 @@ import { HealthModule } from './modules/health/health.module';
 import { OpportunitiesModule } from './modules/opportunities/opportunities.module';
 import { ImportsModule } from './modules/imports/imports.module';
 import { ExtractionsModule } from './modules/extractions/extractions.module';
+import { SiteModule } from './modules/site/site.module';
 import { MailModule } from './mail/mail.module';
 import { StorageModule } from './storage/storage.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -26,6 +27,7 @@ import { configuration } from './config/configuration';
     OpportunitiesModule,
     ImportsModule,
     ExtractionsModule,
+    SiteModule,
   ],
   controllers: [],
   providers: [],

@@ -11,7 +11,7 @@ export function configureApp(app: NestExpressApplication): void {
 
   app.use(helmet());
   app.useBodyParser('json', { limit: '1mb' }); // Pasted text may be 100,000 characters
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix('api', { exclude: ['/', 'privacy'] }); // SiteController
   app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
   app.useGlobalFilters(new AllExceptionsFilter());
 }
