@@ -6,6 +6,7 @@ import React, { useEffect } from 'react';
 import { useSyncManager } from '../../data/sync/useSyncManager';
 import { useQueryClient } from '@tanstack/react-query';
 import { opportunityKeys } from '../../data/hooks/queryKeys';
+import { tidyPast } from '../../data/past/tidyPast';
 
 interface SyncProviderProps {
   children: React.ReactNode;
@@ -19,7 +20,9 @@ export function SyncProvider({ children }: SyncProviderProps) {
     if (lastSyncTime) {
       // Invalidate queries when a sync completes successfully
       // This ensures the UI reflects any data pulled from the server
-      queryClient.invalidateQueries({ queryKey: opportunityKeys.all });
+      const refresh = () => queryClient.invalidateQueries({ queryKey: opportunityKeys.all });
+      refresh();
+      tidyPast().then(refresh, (e) => console.warn('Could not tidy past opportunities', e));
     }
   }, [lastSyncTime, queryClient]);
 

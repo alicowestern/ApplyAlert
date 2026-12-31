@@ -13,8 +13,10 @@ export interface OpportunityExtras {
   checklist?: ChecklistItem[];
   /** Days before the deadline. Missing means the default days. */
   reminderDays?: number[];
-  /** From "Remind me tonight". */
+  /** From "Tonight" on a notification. */
   snoozedUntil?: number;
+  /** When this phone first saw that the deadline had passed. */
+  pastSince?: number;
 }
 
 export type AllExtras = Readonly<Record<string, OpportunityExtras>>;
@@ -22,10 +24,22 @@ export type AllExtras = Readonly<Record<string, OpportunityExtras>>;
 const KEY = 'extras';
 const storage = createMMKV({ id: 'applyalert-extras' });
 
+/** Before 5 days could be chosen, "all days" was saved as this list. */
+const OLD_ALL_DAYS = '[14,7,3,1]';
+const DAYS_UPDATED = 'days-updated';
+
 function load(): AllExtras {
   try {
     const saved = storage.getString(KEY);
-    if (saved) return JSON.parse(saved) as AllExtras;
+    const extras = (saved ? JSON.parse(saved) : {}) as Record<string, OpportunityExtras>;
+    if (!storage.getString(DAYS_UPDATED)) {
+      for (const item of Object.values(extras)) {
+        if (JSON.stringify(item.reminderDays) === OLD_ALL_DAYS) delete item.reminderDays;
+      }
+      storage.set(KEY, JSON.stringify(extras));
+      storage.set(DAYS_UPDATED, 'yes');
+    }
+    return extras;
   } catch {
     // Fall through to nothing saved
   }

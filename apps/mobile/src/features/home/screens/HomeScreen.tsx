@@ -14,9 +14,12 @@ import { setPendingImport, usePendingImportStore } from '../../../data/imports/p
 import { classifyDeadline } from '../../../domain/deadline-classification';
 import { deadlineDay, deadlinesAhead } from '../../../domain/deadline-display';
 import { daysUntil, getLocalToday } from '../../../domain/deadline-utils';
+import { asksIfApplied, isPast, isWaiting } from '../../../domain/past';
+import { useExtrasStore } from '../../../data/extras/extrasStore';
 import { matchesSearch } from '../../../domain/search';
 import type { HomeStackScreenProps } from '../../../app/navigation/types';
 import { DeadlineCard } from '../components/DeadlineCard';
+import { DidYouApplyCard } from '../components/DidYouApplyCard';
 import type { Upcoming } from '../components/DeadlineTimeline';
 import { PendingImportCard } from '../components/PendingImportCard';
 import { UpdateCard } from '../components/UpdateCard';
@@ -30,6 +33,7 @@ export function HomeScreen({ navigation }: HomeStackScreenProps<'HomeMain'>) {
   const { colors, radius } = useAppTheme();
   const { data: opportunities, isLoading } = useSortedOpportunities();
   const pendingImport = usePendingImportStore((s) => s.importId);
+  const extras = useExtrasStore((s) => s.extras);
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [search, setSearch] = useState<string | null>(null);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -67,10 +71,12 @@ export function HomeScreen({ navigation }: HomeStackScreenProps<'HomeMain'>) {
     );
   }
 
-  const active = (opportunities ?? []).filter((o) => o.status === 'SAVED' || o.status === 'PREPARING');
+  const waiting = (opportunities ?? []).filter(isWaiting);
+  const toAnswer = waiting.filter((o) => asksIfApplied(o, extras[o.id]?.pastSince));
+  const active = waiting.filter((o) => !isPast(o));
   const pendingCard = pendingImport && <PendingImportCard key={pendingImport} importId={pendingImport} onPress={openPendingImport} />;
 
-  if (active.length === 0) {
+  if (active.length === 0 && toAnswer.length === 0) {
     const isNew = !opportunities?.length;
     return (
       <ScreenContainer testID="home-screen">
@@ -105,7 +111,7 @@ export function HomeScreen({ navigation }: HomeStackScreenProps<'HomeMain'>) {
     const urgency = classifyDeadline(opportunity.deadline);
     const day = deadlineDay(opportunity.deadline);
     const days = day && daysUntil(getLocalToday(day));
-    if (urgency === 'AMBIGUOUS' || urgency === 'OVERDUE') needsAttention.push(opportunity);
+    if (urgency === 'AMBIGUOUS') needsAttention.push(opportunity);
     else if (days !== null && urgency !== 'ROLLING' && urgency !== 'NO_DEADLINE') upcoming.push({ opportunity, days });
     else undated.push(opportunity);
   }
@@ -179,6 +185,7 @@ export function HomeScreen({ navigation }: HomeStackScreenProps<'HomeMain'>) {
             {current && (
               <DeadlineCard current={current} items={upcoming} onSelect={pick} onContinue={() => open(current.opportunity.id)} />
             )}
+            {toAnswer.map((o) => <DidYouApplyCard key={o.id} opportunity={o} onPress={() => open(o.id)} />)}
             {section('Needs attention', needsAttention, open)}
             {section('Also tracking', others.map(({ opportunity }) => opportunity), pick)}
             {section('No fixed date', undated, open)}

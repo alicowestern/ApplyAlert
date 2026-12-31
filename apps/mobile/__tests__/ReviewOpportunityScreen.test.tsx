@@ -71,5 +71,5 @@ test('keeps the chosen reminder days with the saved opportunity', async () => {
   jest.spyOn(api, 'confirmExtraction').mockResolvedValue({ opportunity: { id: 'opp-1' } } as any);
   await fireEvent.press(screen.getByTestId('remind-3'));
   await fireEvent.press(screen.getByTestId('review-save'));
-  await waitFor(() => expect(useExtrasStore.getState().extras['opp-1']).toEqual({ reminderDays: [14, 7, 1] }));
+  await waitFor(() => expect(useExtrasStore.getState().extras['opp-1']).toEqual({ reminderDays: [14, 7, 5, 1] }));
 });

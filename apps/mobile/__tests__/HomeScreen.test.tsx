@@ -1,10 +1,11 @@
 import React from 'react';
 import { BackHandler } from 'react-native';
-import { act, fireEvent, render, screen, within } from '@testing-library/react-native';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { greeting, HomeScreen } from '../src/features/home/screens/HomeScreen';
 import { getLocalToday } from '../src/domain/deadline-utils';
+import { opportunityService } from '../src/data/services/OpportunityService';
 
 jest.mock('../src/data/hooks/useOpportunityQueries', () => ({
   useSortedOpportunities: jest.fn(() => ({
@@ -83,7 +84,7 @@ describe('HomeScreen', () => {
     expect(mockProps.navigation.navigate).toHaveBeenCalledWith('AddOpportunity', { screen: 'AddMain' });
   });
 
-  it('shows the closest deadline first, any other when chosen, and finds by name', () => {
+  it('shows the closest deadline first, any other when chosen, and finds by name', async () => {
     const inDays = (days: number) => {
       const date = new Date();
       date.setDate(date.getDate() + days);
@@ -114,13 +115,16 @@ describe('HomeScreen', () => {
     expect(card.getByText('Closest grant')).toBeTruthy();
     expect(screen.getAllByText('Closest grant')).toHaveLength(1);
     expect(screen.queryByText('Skipped grant')).toBeNull();
-    for (const text of ['3 deadlines ahead, 2 of them this week', 'Needs attention', 'Missed grant', 'Also tracking', 'Second grant', '5 days', 'Later grant']) {
+    for (const text of ['3 deadlines ahead, 2 of them this week', 'Did you apply?', 'Missed grant', 'Also tracking', 'Second grant', '5 days', 'Later grant']) {
       expect(screen.getByText(text)).toBeTruthy();
     }
 
     fireEvent.press(screen.getByTestId('pin-Later grant'));
     expect(card.getByLabelText('30 days left')).toBeTruthy();
     expect(card.getByText('Later grant')).toBeTruthy();
+    const updateStatus = jest.spyOn(opportunityService, 'updateStatus').mockReturnValue(new Promise(() => {}));
+    fireEvent.press(screen.getByTestId('applied-no'));
+    await waitFor(() => expect(updateStatus).toHaveBeenCalledWith('Missed grant', 'SKIPPED'));
     expect(card.queryByText('Closest grant')).toBeNull();
     fireEvent.press(screen.getByTestId('continue'));
     expect(mockProps.navigation.navigate).toHaveBeenCalledWith('OpportunityDetail', { id: 'Later grant' });

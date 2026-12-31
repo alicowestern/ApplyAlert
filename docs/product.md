@@ -66,7 +66,11 @@ Opportunity discovered
 
 ## Reminder Strategy
 
-Reminders come 14, 7, 3 and 1 day before the deadline, and on the day itself, at an hour the user chooses (09:00 by default, local time). When the exact deadline time is known and early, the last one moves to two hours before it. Users can choose which days to be reminded for each opportunity; the last day is always included. "Remind me tonight" on a notification adds one more at 20:00.
+Reminders come 14, 7, 5, 3 and 1 days before the deadline, and on the day itself, at an hour the user chooses (09:00 by default, local time). When the exact deadline time is known and early, the last one moves to two hours before it. Users can choose which days to be reminded for each opportunity; the last day is always included. "Tonight" on a notification adds one more at 20:00.
+
+The reminders 5, 3 and 1 days before ring with a spoken message (or only a ring, or the normal sound; Settings → Reminders has a test button). The recordings are in `apps/mobile/android/app/src/main/res/raw`, are shorter than 20 seconds and play once. The voice was made with Piper and its public domain LJ Speech voice. Android may deliver a reminder up to an hour late. Something saved without a date is asked about after 2, 4 and 8 weeks.
+
+After a deadline the app asks "Did you apply?". "Yes" moves it to Applied; without a yes it is in Applications → Past and is deleted 30 days after the phone first saw that it had passed. That only happens right after a sync. "Keep it" moves it to Archived. Applied and archived opportunities, and those without a date, are never deleted automatically.
 
 Reminder choices and checklist ticks are stored only on the phone for now. The checklist itself starts from the documents the AI found, which are synced as part of the summary.
 

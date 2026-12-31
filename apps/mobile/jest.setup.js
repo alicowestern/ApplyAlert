@@ -34,6 +34,7 @@ jest.mock('react-native-notify-kit', () => {
     EventType: { PRESS: 1, ACTION_PRESS: 2 },
     default: {
       createChannel: jest.fn(async () => 'channel'),
+      deleteChannel: jest.fn(async () => undefined),
       createTriggerNotification: jest.fn(async (notification, trigger) => {
         scheduled.set(notification.id, { notification, trigger });
         return notification.id;
@@ -41,6 +42,9 @@ jest.mock('react-native-notify-kit', () => {
       getTriggerNotifications: jest.fn(async () => [...scheduled.values()]),
       cancelTriggerNotifications: jest.fn(async (ids) => ids.forEach((id) => scheduled.delete(id))),
       cancelDisplayedNotification: jest.fn(async () => undefined),
+      displayNotification: jest.fn(async () => 'shown'),
+      isBatteryOptimizationEnabled: jest.fn(async () => false),
+      getPowerManagerInfo: jest.fn(async () => ({ activity: null })),
       requestPermission: jest.fn(async () => ({ authorizationStatus: 1 })),
       getNotificationSettings: jest.fn(async () => ({ authorizationStatus: 1 })),
       getInitialNotification: jest.fn(async () => null),

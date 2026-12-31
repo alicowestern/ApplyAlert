@@ -1,7 +1,7 @@
 import React from 'react';
 import { ActivityIndicator, Alert, Linking, ScrollView, Share, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Archive, Check, CheckCheck, ChevronLeft, Clock, ExternalLink, PencilLine, Share as ShareIcon, Trash2, type LucideIcon } from 'lucide-react-native';
+import { Archive, ArchiveRestore, Check, CheckCheck, ChevronLeft, Clock, ExternalLink, PencilLine, X, Share as ShareIcon, Trash2, type LucideIcon } from 'lucide-react-native';
 import type { ApplicationStatus } from '@applyalert/contracts';
 import { Button } from '../../../components/Button';
 import { Card, CardList } from '../../../components/Card';
@@ -18,6 +18,7 @@ import { useReminderStore } from '../../../data/reminders/reminderStore';
 import { itemsLeft, parseSummary, type ChecklistItem } from '../../../domain/checklist';
 import { deadlineDay, deadlineTone, shortDate, weekday } from '../../../domain/deadline-display';
 import { daysRemaining, isActionableDeadline } from '../../../domain/deadline-utils';
+import { daysUntilDeleted, isPast, isWaiting } from '../../../domain/past';
 import { typeLabel } from '../../../domain/opportunity-type';
 import { planReminders, REMINDER_DAYS } from '../../../domain/reminder-plan';
 import type { ApplicationsStackScreenProps, HomeStackScreenProps } from '../../../app/navigation/types';
@@ -53,13 +54,15 @@ export function OpportunityDetailScreen({ route, navigation }: Props) {
   }
 
   const { deadline, status } = opportunity;
-  const waiting = status === 'SAVED' || status === 'PREPARING';
+  const waiting = isWaiting(opportunity);
+  const past = isPast(opportunity);
   const tone = colors.deadline[waiting ? deadlineTone(deadline) : 'neutral'];
   const day = deadlineDay(deadline);
   const days = daysRemaining(deadline);
   const summary = parseSummary(opportunity.summary);
   const extras = allExtras[id];
   const checklist = checklistOf(opportunity, extras);
+  const deletedIn = daysUntilDeleted(opportunity, extras?.pastSince);
   const allDone = itemsLeft(checklist) === 0;
   const nextReminder = planReminders([opportunity], preferences, new Date(), allExtras)[0];
   const url = opportunity.applicationUrl;
@@ -107,7 +110,7 @@ export function OpportunityDetailScreen({ route, navigation }: Props) {
 
   const markApplied = () => changeStatus('APPLIED');
   // One main action: open the page while there is work to do, then mark it as applied
-  const applyIsNext = waiting && (allDone || !url);
+  const applyIsNext = waiting && (allDone || !url || past);
 
   return (
     <View style={[styles.screen, { backgroundColor: colors.background }]} testID="opportunity-detail-screen">
@@ -148,7 +151,16 @@ export function OpportunityDetailScreen({ route, navigation }: Props) {
         </View>
 
         <View style={styles.content}>
-          {waiting && <Checklist items={checklist} onChange={changeChecklist} />}
+          {deletedIn !== null && (
+            <Card style={styles.lines}>
+              <Typography variant="heading3">{waiting ? 'Did you apply?' : 'You did not apply'}</Typography>
+              <Typography variant="body" color={colors.textSecondary}>
+                {`The deadline has passed. If you did not apply, this is deleted ${deletedIn === 0 ? 'soon' : deletedIn === 1 ? 'in 1 day' : `in ${deletedIn} days`}. If you keep it, it moves to Archived in Settings.`}
+              </Typography>
+              <Button compact variant="secondary" title="Keep it" testID="keep" Icon={Archive} onPress={() => changeStatus('ARCHIVED')} disabled={updateStatus.isPending} />
+            </Card>
+          )}
+          {waiting && !past && <Checklist items={checklist} onChange={changeChecklist} />}
 
           {deadline.evidence && deadline.confidence !== null && deadline.confidence < 1 && (
             <Section title="Where the deadline comes from">
@@ -184,7 +196,16 @@ export function OpportunityDetailScreen({ route, navigation }: Props) {
             </Section>
           )}
 
-          {waiting && isActionableDeadline(deadline) && (
+          {waiting && !isActionableDeadline(deadline) && nextReminder && (
+            <View style={styles.reminder}>
+              <Clock size={16} color={colors.textSecondary} />
+              <Typography variant="bodySmall" color={colors.textSecondary} style={styles.flex}>
+                {`On ${shortDate(new Date(nextReminder.timestamp))} we ask you whether the deadline is known.`}
+              </Typography>
+            </View>
+          )}
+
+          {waiting && !past && isActionableDeadline(deadline) && (
             <View style={styles.section}>
               <ReminderDays value={extras?.reminderDays ?? REMINDER_DAYS} onChange={(reminderDays) => updateExtras(id, { reminderDays })} />
               <View style={styles.reminder}>
@@ -199,13 +220,15 @@ export function OpportunityDetailScreen({ route, navigation }: Props) {
 
           <CardList>
             {waiting && !applyIsNext && <Action Icon={CheckCheck} title="Mark as applied" onPress={markApplied} />}
+            {waiting && past && <Action Icon={X} title="I did not apply" onPress={() => changeStatus('SKIPPED')} />}
+            {status === 'SKIPPED' && <Action Icon={ArchiveRestore} title="Move back to Saved" onPress={() => changeStatus('SAVED')} />}
             {applyIsNext && url && <Action Icon={ExternalLink} title="Open application page" onPress={openUrl} />}
             <Action
               Icon={PencilLine}
               title="Edit details"
               onPress={() => (navigation as HomeStackScreenProps<'OpportunityDetail'>['navigation']).navigate('EditOpportunity', { id })}
             />
-            {status !== 'ARCHIVED' && <Action Icon={Archive} title="Archive" onPress={confirmArchive} />}
+            {status !== 'ARCHIVED' && deletedIn === null && <Action Icon={Archive} title="Archive" onPress={confirmArchive} />}
             <Action Icon={Trash2} title="Delete" color={colors.error} onPress={confirmDelete} />
           </CardList>
         </View>

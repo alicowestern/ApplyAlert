@@ -5,14 +5,16 @@ import type { ReminderPreferences } from '../../domain/reminder-plan';
 const KEY = 'preferences';
 const storage = createMMKV({ id: 'applyalert-reminders' });
 
+const DEFAULTS: ReminderPreferences = { enabled: true, hour: 9, sound: 'voice' };
+
 function load(): ReminderPreferences {
   try {
     const saved = storage.getString(KEY);
-    if (saved) return JSON.parse(saved) as ReminderPreferences;
+    if (saved) return { ...DEFAULTS, ...(JSON.parse(saved) as Partial<ReminderPreferences>) };
   } catch {
     // Fall through to defaults
   }
-  return { enabled: true, hour: 9 };
+  return DEFAULTS;
 }
 
 interface ReminderState {
