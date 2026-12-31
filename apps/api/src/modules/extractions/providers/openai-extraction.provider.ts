@@ -57,7 +57,8 @@ export class OpenAiExtractionProvider implements ExtractionProvider {
     const userContent = await this.buildUserContent(input);
 
     let lastError: unknown;
-    const attempts = ROUND_TIMEOUTS_MS.flatMap((timeout) => this.models.map((model) => ({ model, timeout })));
+    const models = [...this.models].sort((a, b) => Number(b === context.firstModel) - Number(a === context.firstModel));
+    const attempts = ROUND_TIMEOUTS_MS.flatMap((timeout) => models.map((model) => ({ model, timeout })));
     for (const { model, timeout } of attempts) {
       try {
         const completion = await this.client.chat.completions.parse({

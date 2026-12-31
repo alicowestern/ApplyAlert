@@ -233,11 +233,16 @@ export class UrlProcessor {
 
   /** Reads the pages of the same website that may state a deadline the page itself does not. */
   async readRelatedPages(pageUrl: string): Promise<RelatedPage[]> {
-    const options = { timeoutMs: RELATED_TIMEOUT_MS };
-    const { finalUrl, siteLinks } = await this.processUrl(pageUrl, options);
-    const pages = await Promise.allSettled(
-      pickRelatedLinks(siteLinks, finalUrl).map((url) => this.processUrl(url, options)),
-    );
+    // A second try, because some sites leave a request hanging now and then
+    const read = (url: string) => {
+      const options = { timeoutMs: RELATED_TIMEOUT_MS };
+      return this.processUrl(url, options).catch((err: unknown) => {
+        if (err instanceof UrlProcessingError && err.code === 'FETCH_TIMEOUT') return this.processUrl(url, options);
+        throw err;
+      });
+    };
+    const { finalUrl, siteLinks } = await read(pageUrl);
+    const pages = await Promise.allSettled(pickRelatedLinks(siteLinks, finalUrl).map(read));
     return pages.flatMap((page) =>
       page.status === 'fulfilled' ? [{ url: page.value.finalUrl, text: page.value.normalizedText }] : [],
     );

@@ -24,10 +24,8 @@ import { EXTRACTION_PROMPT_VERSION, EXTRACTION_SCHEMA_VERSION } from './prompts/
 import { needsDeadline, withOtherPages, takeDeadline } from './related-deadline';
 import { verifyExtraction } from './verify-extraction';
 
-/** Longer than the AI provider's own timeouts, so only interrupted work is restarted. */
-const STALE_AFTER_MS = 3 * 60 * 1000;
-/** After a slow first answer, a second look could outlast STALE_AFTER_MS. */
-const SECOND_LOOK_WITHIN_MS = 45 * 1000;
+/** Longer than two slow AI answers and reading pages in between, so only interrupted work is restarted. */
+const STALE_AFTER_MS = 5 * 60 * 1000;
 
 @Injectable()
 export class ExtractionsService {
@@ -110,12 +108,11 @@ export class ExtractionsService {
 
   private async processExtraction(extractionId: string, input: ExtractionInput) {
     try {
-      const startedAt = Date.now();
       let rawAiResult = await this.askAi(extractionId, input);
       let text = input.imageReference ? null : (input.text ?? '');
       let fromOtherPage = false;
 
-      if (needsDeadline(rawAiResult.result) && Date.now() - startedAt < SECOND_LOOK_WITHIN_MS) {
+      if (needsDeadline(rawAiResult.result)) {
         const found = await this.lookOnOtherPages(extractionId, input, rawAiResult);
         if (found) {
           ({ rawAiResult, text } = found);
@@ -163,9 +160,10 @@ export class ExtractionsService {
     }
   }
 
-  private askAi(extractionId: string, input: ExtractionInput): Promise<RawAiResult> {
+  private askAi(extractionId: string, input: ExtractionInput, firstModel?: string): Promise<RawAiResult> {
     return this.provider.extract(input, {
       extractionId,
+      firstModel,
       promptVersion: EXTRACTION_PROMPT_VERSION,
       schemaVersion: EXTRACTION_SCHEMA_VERSION,
     });
@@ -177,7 +175,7 @@ export class ExtractionsService {
     if (pages.length === 0) return null;
     try {
       const text = withOtherPages(input.text ?? '', pages);
-      const second = await this.askAi(extractionId, { ...input, text, sections: [] });
+      const second = await this.askAi(extractionId, { ...input, text, sections: [] }, first.model);
       const result = takeDeadline(first.result, second.result, text);
       // The first page may have been shortened for the AI, but its links still count as known
       return result && { rawAiResult: { ...second, result }, text: `${input.text ?? ''}\n\n${text}` };

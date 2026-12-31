@@ -4,6 +4,8 @@ export interface ExtractionContext {
   readonly extractionId: string;
   readonly promptVersion: string;
   readonly schemaVersion: string;
+  /** Tried before the others, because it answered a moment ago. */
+  readonly firstModel?: string;
 }
 
 /**

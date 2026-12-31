@@ -1,5 +1,6 @@
 import type { ExtractionInput, ExtractionResult } from '@applyalert/contracts';
 import { ExtractionsService } from './extractions.service';
+import type { ExtractionContext } from './providers/extraction-provider.interface';
 
 const page = 'https://fund.example/apply';
 const none: ExtractionResult = {
@@ -28,7 +29,7 @@ async function run(answers: (ExtractionResult | Error)[], pages = [timeline]) {
       },
     },
   };
-  const extract = jest.fn(async (_input: ExtractionInput) => {
+  const extract = jest.fn(async (_input: ExtractionInput, _context: ExtractionContext) => {
     const answer = answers.shift();
     if (!answer || answer instanceof Error) throw answer ?? new Error('Unexpected AI request');
     return { result: answer, provider: 'gemini', model: 'm' };
@@ -58,6 +59,7 @@ describe('ExtractionsService: deadlines on other pages', () => {
   it('takes only the deadline from the other page and asks the user to check it', async () => {
     const { saved, extract } = await run([none, { ...none, title: 'Timeline', applicationUrl: timeline.url, primaryDeadline: deadline }]);
     expect(extract.mock.calls[1][0].text).toContain(`OTHER PAGE: ${timeline.url}`);
+    expect(extract.mock.calls[1][1].firstModel).toBe('m');
     expect(saved).toMatchObject({
       status: 'READY_FOR_REVIEW', warnings: ['DEADLINE_FROM_OTHER_PAGE'], confidenceLevel: 'MEDIUM',
       result: { title: 'Grant', applicationUrl: `${page}/form`, primaryDeadline: deadline },
