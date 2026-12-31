@@ -138,6 +138,7 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
 
               {candidates.length > 1 && candidates.map((candidate, index) => {
                 const selected = candidate === deadline;
+                const passed = candidate.date !== null && (daysUntil(candidate.date) ?? 0) < 0;
                 return (
                   <TouchableOpacity
                     key={index}
@@ -153,7 +154,7 @@ export function ReviewOpportunityScreen({ route, navigation }: AddStackScreenPro
                       {candidate.date ? formatLocalDate(candidate.date) : 'No fixed date'}
                     </Typography>
                     <Typography variant="bodySmall" color={colors.textSecondary} style={styles.flex}>
-                      {candidate.label ?? (index === 0 ? 'Main deadline' : 'Other date')}
+                      {`${candidate.label ?? (index === 0 ? 'Main deadline' : 'Other date')}${passed ? ' (already passed)' : ''}`}
                     </Typography>
                   </TouchableOpacity>
                 );

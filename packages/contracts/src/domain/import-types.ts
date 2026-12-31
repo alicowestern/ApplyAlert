@@ -36,6 +36,7 @@ export type ImportErrorCode =
   | 'INVALID_PDF'
   | 'PDF_TEXT_EXTRACTION_FAILED'
   | 'EMPTY_CONTENT'
+  | 'LOGIN_REQUIRED'
   | 'STORAGE_FAILED'
   | 'PROCESSING_FAILED';
 

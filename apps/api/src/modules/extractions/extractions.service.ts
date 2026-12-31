@@ -19,12 +19,15 @@ import {
 } from '@applyalert/contracts';
 import { ImportsService } from '../imports/imports.service';
 import { OpportunityMapper } from '../opportunities/opportunity-mapper';
-import { ExtractionProvider, EXTRACTION_PROVIDER } from './providers/extraction-provider.interface';
+import { ExtractionProvider, EXTRACTION_PROVIDER, type RawAiResult } from './providers/extraction-provider.interface';
 import { EXTRACTION_PROMPT_VERSION, EXTRACTION_SCHEMA_VERSION } from './prompts/opportunity-extraction';
+import { needsDeadline, withOtherPages, takeDeadline } from './related-deadline';
 import { verifyExtraction } from './verify-extraction';
 
 /** Longer than the AI provider's own timeouts, so only interrupted work is restarted. */
 const STALE_AFTER_MS = 3 * 60 * 1000;
+/** After a slow first answer, a second look could outlast STALE_AFTER_MS. */
+const SECOND_LOOK_WITHIN_MS = 45 * 1000;
 
 @Injectable()
 export class ExtractionsService {
@@ -107,14 +110,22 @@ export class ExtractionsService {
 
   private async processExtraction(extractionId: string, input: ExtractionInput) {
     try {
-      const rawAiResult = await this.provider.extract(input, {
-        extractionId,
-        promptVersion: EXTRACTION_PROMPT_VERSION,
-        schemaVersion: EXTRACTION_SCHEMA_VERSION,
-      });
+      const startedAt = Date.now();
+      let rawAiResult = await this.askAi(extractionId, input);
+      let text = input.imageReference ? null : (input.text ?? '');
+      let fromOtherPage = false;
+
+      if (needsDeadline(rawAiResult.result) && Date.now() - startedAt < SECOND_LOOK_WITHIN_MS) {
+        const found = await this.lookOnOtherPages(extractionId, input, rawAiResult);
+        if (found) {
+          ({ rawAiResult, text } = found);
+          fromOtherPage = true;
+        }
+      }
 
       const { result, warnings, confidenceLevel } = verifyExtraction(rawAiResult.result, {
-        text: input.imageReference ? null : (input.text ?? ''),
+        text,
+        fromOtherPage,
         pageUrl: input.finalUrl ?? input.sourceUrl,
         today: new Date().toISOString().slice(0, 10),
       });
@@ -149,6 +160,30 @@ export class ExtractionsService {
           processingCompletedAt: new Date(),
         },
       });
+    }
+  }
+
+  private askAi(extractionId: string, input: ExtractionInput): Promise<RawAiResult> {
+    return this.provider.extract(input, {
+      extractionId,
+      promptVersion: EXTRACTION_PROMPT_VERSION,
+      schemaVersion: EXTRACTION_SCHEMA_VERSION,
+    });
+  }
+
+  /** Null when the other pages do not help, so the first answer stands. */
+  private async lookOnOtherPages(extractionId: string, input: ExtractionInput, first: RawAiResult) {
+    const pages = await this.importsService.readRelatedPages(input);
+    if (pages.length === 0) return null;
+    try {
+      const text = withOtherPages(input.text ?? '', pages);
+      const second = await this.askAi(extractionId, { ...input, text, sections: [] });
+      const result = takeDeadline(first.result, second.result, text);
+      // The first page may have been shortened for the AI, but its links still count as known
+      return result && { rawAiResult: { ...second, result }, text: `${input.text ?? ''}\n\n${text}` };
+    } catch (error) {
+      this.logger.warn(`Second look for ${extractionId} failed: ${error instanceof Error ? error.message : error}`);
+      return null;
     }
   }
 

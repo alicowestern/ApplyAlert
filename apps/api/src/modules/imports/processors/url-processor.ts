@@ -4,6 +4,8 @@ import { fetch, type Response } from 'undici';
 import type { ContentSection, DiscoveredLink, ImportErrorCode } from '@applyalert/contracts';
 import { SsrfGuard } from './ssrf-guard';
 import { extractHtml, type HtmlExtractionResult } from './html-extractor';
+import { isLoginPage } from './login-page';
+import { pickRelatedLinks } from './related-links';
 
 export interface UrlProcessingResult {
   finalUrl: string;
@@ -13,6 +15,12 @@ export interface UrlProcessingResult {
   metaDescription: string | null;
   sections: ContentSection[];
   links: DiscoveredLink[];
+  siteLinks: DiscoveredLink[];
+}
+
+export interface RelatedPage {
+  url: string;
+  text: string;
 }
 
 export class UrlProcessingError extends Error {
@@ -29,6 +37,8 @@ export class UrlProcessingError extends Error {
 const DEFAULT_TIMEOUT_MS = 45_000;
 const MAX_RESPONSE_BYTES = 5 * 1024 * 1024; // 5MB
 const MAX_REDIRECTS = 5;
+/** Related pages are a bonus, so a slow one is skipped instead of keeping the user waiting. */
+const RELATED_TIMEOUT_MS = 12_000;
 
 const ALLOWED_CONTENT_TYPES = [
   'text/html',
@@ -36,12 +46,15 @@ const ALLOWED_CONTENT_TYPES = [
   'text/plain',
 ];
 
+const APPLY_LINK = /appl/i;
+const FORM_ADDRESS = /docs\.google\.com\/forms|forms\.gle|forms\.(office|cloud\.microsoft)|typeform\.com|jotform\.com|airtable\.com|submittable\.com|smapply\./i;
+
 /** The stored text is all the AI sees, so it also needs the title and the links to apply. */
 function describePage({ title, metaDescription, fullText, links }: HtmlExtractionResult): string {
   const parts = [title, metaDescription, fullText].filter((part) => part?.trim());
   if (links.length > 0) {
-    const applyFirst = [...links].sort((a, b) => Number(/appl/i.test(b.text)) - Number(/appl/i.test(a.text)));
-    const list = applyFirst.slice(0, 40).map((link) => `${link.text.replace(/\s+/g, ' ').slice(0, 100)}: ${link.href}`);
+    const isApply = (link: DiscoveredLink) => Number(APPLY_LINK.test(link.text) || FORM_ADDRESS.test(link.href));
+    const list = [...links].sort((a, b) => isApply(b) - isApply(a)).slice(0, 40).map((link) => `${link.text.replace(/\s+/g, ' ').slice(0, 100)}: ${link.href}`);
     // Kept before the page text, which is cut off when it is very long
     parts.splice(-1, 0, `Links on this page:\n${list.join('\n')}`);
   }
@@ -182,6 +195,8 @@ export class UrlProcessor {
           },
         ],
         links: [],
+        siteLinks: [],
+        hasPasswordField: false,
         fullText: rawBody.trim(),
       };
     } else {
@@ -193,6 +208,10 @@ export class UrlProcessor {
         'EMPTY_CONTENT',
         'Could not extract any readable text from this page',
       );
+    }
+
+    if (isLoginPage(extraction, currentUrl)) {
+      throw new UrlProcessingError('LOGIN_REQUIRED', 'The page asks people to sign in');
     }
 
     const contentHash = crypto
@@ -208,7 +227,20 @@ export class UrlProcessor {
       metaDescription: extraction.metaDescription,
       sections: extraction.sections,
       links: extraction.links,
+      siteLinks: extraction.siteLinks,
     };
+  }
+
+  /** Reads the pages of the same website that may state a deadline the page itself does not. */
+  async readRelatedPages(pageUrl: string): Promise<RelatedPage[]> {
+    const options = { timeoutMs: RELATED_TIMEOUT_MS };
+    const { finalUrl, siteLinks } = await this.processUrl(pageUrl, options);
+    const pages = await Promise.allSettled(
+      pickRelatedLinks(siteLinks, finalUrl).map((url) => this.processUrl(url, options)),
+    );
+    return pages.flatMap((page) =>
+      page.status === 'fulfilled' ? [{ url: page.value.finalUrl, text: page.value.normalizedText }] : [],
+    );
   }
 
   /** Stops at the limit instead of loading an endless response into memory. */

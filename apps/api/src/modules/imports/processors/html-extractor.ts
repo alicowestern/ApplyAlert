@@ -18,6 +18,9 @@ export interface HtmlExtractionResult {
   canonicalUrl: string | null;
   sections: ContentSection[];
   links: DiscoveredLink[];
+  /** Every link, menus included. Deadlines are often on a page that only the menu leads to. */
+  siteLinks: DiscoveredLink[];
+  hasPasswordField: boolean;
   fullText: string;
 }
 
@@ -51,6 +54,8 @@ export function extractHtml(html: string, baseUrl?: string): HtmlExtractionResul
   for (const tag of REMOVE_TAGS) {
     $(tag).remove();
   }
+  const siteLinks = collectLinks($, $('body'), baseUrl);
+  const hasPasswordField = $('input[type="password"]').length > 0;
   for (const selector of NOISE_SELECTORS) {
     $(selector).remove();
   }
@@ -102,26 +107,6 @@ export function extractHtml(html: string, baseUrl?: string): HtmlExtractionResul
     }
   }
 
-  // Extract links
-  const links: DiscoveredLink[] = [];
-  contentRoot.find('a[href]').each((_, el) => {
-    const text = $(el).text().trim();
-    let href = $(el).attr('href') || '';
-
-    // Resolve relative URLs
-    if (baseUrl && href && !href.startsWith('http') && !href.startsWith('mailto:') && !href.startsWith('#')) {
-      try {
-        href = new URL(href, baseUrl).toString();
-      } catch {
-        // Skip unresolvable URLs
-      }
-    }
-
-    if (text && href && (href.startsWith('http://') || href.startsWith('https://'))) {
-      links.push({ text, href });
-    }
-  });
-
   // Build full text from sections
   const sectionText = sections
     .map(s => [s.heading, s.text].filter(Boolean).join('\n'))
@@ -136,7 +121,9 @@ export function extractHtml(html: string, baseUrl?: string): HtmlExtractionResul
     metaDescription,
     canonicalUrl,
     sections,
-    links: deduplicateLinks(links),
+    links: collectLinks($, contentRoot, baseUrl),
+    siteLinks,
+    hasPasswordField,
     fullText,
   };
 }
@@ -165,11 +152,25 @@ function extractCleanText($: cheerio.CheerioAPI, root: cheerio.Cheerio<any>): st
   return lines.join('\n');
 }
 
-function deduplicateLinks(links: DiscoveredLink[]): DiscoveredLink[] {
-  const seen = new Set<string>();
-  return links.filter(link => {
-    if (seen.has(link.href)) return false;
-    seen.add(link.href);
-    return true;
+/** Buttons made of a picture have no text, but can be the only link to the application form. */
+const NO_LINK_TEXT = '(link without text)';
+
+function collectLinks($: cheerio.CheerioAPI, root: cheerio.Cheerio<any>, baseUrl?: string): DiscoveredLink[] {
+  const links = new Map<string, DiscoveredLink>();
+  root.find('a[href]').each((_, el) => {
+    const raw = $(el).attr('href')?.trim() ?? '';
+    if (!raw || raw.startsWith('#') || !URL.canParse(raw, baseUrl)) return;
+    const url = new URL(raw, baseUrl);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
+
+    // An absolute address stays exactly as the page wrote it
+    const href = /^https?:/i.test(raw) ? raw : url.toString();
+    const text =
+      [$(el).text(), $(el).attr('aria-label'), $(el).attr('title'), $(el).find('img[alt]').attr('alt')]
+        .map((value) => value?.trim())
+        .find(Boolean) ?? NO_LINK_TEXT;
+    const known = links.get(href);
+    if (!known || known.text === NO_LINK_TEXT) links.set(href, { text, href });
   });
+  return [...links.values()];
 }

@@ -12,10 +12,18 @@ export interface VerificationSource {
   readonly pageUrl: string | null;
   /** YYYY-MM-DD */
   readonly today: string;
+  /** The deadline was found on another page of the same website. */
+  readonly fromOtherPage?: boolean;
 }
 
 /** Ignores differences in case, spacing and punctuation, which models often change when quoting. */
 const normalize = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+
+/** Whether the source really contains the quote. Very short quotes prove nothing. */
+export function isQuoted(quote: string | null, text: string): boolean {
+  const words = normalize(quote ?? '');
+  return words.length >= 5 && normalize(text).includes(words);
+}
 
 const isHttpUrl = (value: string) => {
   try {
@@ -48,7 +56,6 @@ export function verifyExtraction(raw: ExtractionResult, source: VerificationSour
     score -= penalty;
   };
 
-  const sourceText = source.text === null ? null : normalize(source.text);
   const primary = raw.primaryDeadline && cleanDeadline(raw.primaryDeadline);
   const alternatives = raw.alternativeDeadlines
     .map(cleanDeadline)
@@ -57,8 +64,8 @@ export function verifyExtraction(raw: ExtractionResult, source: VerificationSour
   if (!primary || primary.kind === 'NONE_STATED') {
     warn('NO_DEADLINE_FOUND', 0.4);
   } else {
-    const quote = normalize(primary.evidence ?? '');
-    if (quote.length < 5 || (sourceText !== null && !sourceText.includes(quote))) {
+    // An image has no text to compare with, so there only the quote itself is needed
+    if (!isQuoted(primary.evidence, source.text ?? primary.evidence ?? '')) {
       warn('DEADLINE_EVIDENCE_WEAK', 0.4);
     }
     if (primary.date) {
@@ -68,6 +75,7 @@ export function verifyExtraction(raw: ExtractionResult, source: VerificationSour
     } else if (primary.kind !== 'ROLLING' && primary.kind !== 'CLOSED') {
       warn('DEADLINE_YEAR_UNCLEAR', 0.5);
     }
+    if (source.fromOtherPage) warn('DEADLINE_FROM_OTHER_PAGE', 0.15);
     if (primary.confidence < 0.7) score -= 0.2;
   }
   if (alternatives.length > 0) warn('MULTIPLE_DEADLINES', 0.2);

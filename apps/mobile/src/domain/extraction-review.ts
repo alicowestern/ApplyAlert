@@ -9,6 +9,7 @@ const SUMMARY_MAX = 2000; // API limit
 
 const WARNINGS: Partial<Record<ExtractionWarningCode, string>> = {
   NO_DEADLINE_FOUND: 'No deadline was found. Add one below to get reminders.',
+  DEADLINE_FROM_OTHER_PAGE: 'We found this on another page of the same website. Please check that it is for this opportunity.',
   DEADLINE_PASSED: 'This deadline has already passed.',
   DEADLINE_YEAR_UNCLEAR: 'The exact date or year is not stated clearly. Please check it.',
   DEADLINE_TIMEZONE_UNCLEAR: 'The source gives a time but no time zone, so only the date is used.',

@@ -49,6 +49,10 @@ describe('verifyExtraction', () => {
     expect(verify({ primaryDeadline: rolling }).warnings).toEqual([]);
   });
 
+  it('asks for a check when the deadline comes from another page', () => {
+    expect(verify({}, { fromOtherPage: true })).toMatchObject({ warnings: ['DEADLINE_FROM_OTHER_PAGE'], confidenceLevel: 'MEDIUM' });
+  });
+
   it('ignores alternatives that repeat the primary deadline', () => {
     const early = { ...deadline, date: '2027-02-01', label: 'Early round' };
     const checked = verify({ alternativeDeadlines: [deadline, early] });

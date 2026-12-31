@@ -15,7 +15,7 @@ import type {
   ImportErrorCode,
 } from '@applyalert/contracts';
 import { processText, TextProcessingError } from './processors/text-processor';
-import { UrlProcessor, UrlProcessingError } from './processors/url-processor';
+import { UrlProcessor, UrlProcessingError, type RelatedPage } from './processors/url-processor';
 import { FileProcessor, FileProcessingError, type FileUploadData } from './processors/file-processor';
 import { ImportMapper } from './import-mapper';
 import { assertValidImportTransition } from './domain/import-status-transitions';
@@ -279,6 +279,18 @@ export class ImportsService {
     });
 
     return ImportMapper.toResponseDto(updated);
+  }
+
+  /** Empty when nothing useful could be read, because the import itself already worked. */
+  async readRelatedPages(input: ExtractionInput): Promise<RelatedPage[]> {
+    const url = input.finalUrl ?? input.sourceUrl;
+    if (input.inputType !== 'URL' || !url) return [];
+    try {
+      return await this.urlProcessor.readRelatedPages(url);
+    } catch (err: unknown) {
+      this.logger.warn(`Could not read related pages: ${err instanceof Error ? err.message : err}`);
+      return [];
+    }
   }
 
   /**

@@ -12,6 +12,7 @@ export const USER_SAFE_ERROR_MESSAGES: Record<ImportErrorCode, string> = {
   INVALID_PDF: 'The provided PDF file is corrupted or could not be parsed.',
   PDF_TEXT_EXTRACTION_FAILED: 'Could not extract text from this PDF. It may be scanned or image-only.',
   EMPTY_CONTENT: 'The provided input contained no readable text or content.',
+  LOGIN_REQUIRED: 'This page asks people to sign in, so we cannot read it. Try the public page about this opportunity, or copy the text and paste it instead.',
   STORAGE_FAILED: 'Failed to safely store the uploaded file.',
   PROCESSING_FAILED: 'An error occurred while processing the input. Please try again.',
 };

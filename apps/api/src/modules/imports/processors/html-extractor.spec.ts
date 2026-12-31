@@ -87,4 +87,17 @@ describe('HtmlExtractor', () => {
     expect(fullText).toContain('Grant');
     expect(fullText).toContain('Send a CV');
   });
+
+  it('keeps menu links apart, and picture buttons without text', () => {
+    const form = 'https://docs.google.com/forms/d/e/abc/viewform';
+    const result = extractHtml(
+      `<nav><a href="/timeline">Timeline</a></nav><main><p>Grant</p><a href="${form}"><img src="a.png"></a><a href="/b"><img alt="Brochure"></a></main>`,
+      'https://example.org/grant',
+    );
+    expect(result.links).toEqual([
+      { text: '(link without text)', href: form },
+      { text: 'Brochure', href: 'https://example.org/b' },
+    ]);
+    expect(result.siteLinks[0]).toEqual({ text: 'Timeline', href: 'https://example.org/timeline' });
+  });
 });
