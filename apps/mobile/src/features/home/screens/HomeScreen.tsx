@@ -19,6 +19,7 @@ import type { HomeStackScreenProps } from '../../../app/navigation/types';
 import { DeadlineCard } from '../components/DeadlineCard';
 import type { Upcoming } from '../components/DeadlineTimeline';
 import { PendingImportCard } from '../components/PendingImportCard';
+import { UpdateCard } from '../components/UpdateCard';
 
 export function greeting(hour: number): string {
   if (hour < 12) return 'Good morning';
@@ -73,7 +74,10 @@ export function HomeScreen({ navigation }: HomeStackScreenProps<'HomeMain'>) {
     const isNew = !opportunities?.length;
     return (
       <ScreenContainer testID="home-screen">
-        {pendingCard && <View style={styles.pendingAlone}>{pendingCard}</View>}
+        <View style={styles.pendingAlone}>
+          <UpdateCard />
+          {pendingCard}
+        </View>
         <View style={styles.center}>
           <EmptyState
             title={isNew ? 'Never lose track of an opportunity again.' : 'You are all caught up'}
@@ -149,6 +153,7 @@ export function HomeScreen({ navigation }: HomeStackScreenProps<'HomeMain'>) {
           </TouchableOpacity>
         </View>
 
+        <UpdateCard />
         {pendingCard}
 
         {search !== null && (
@@ -192,6 +197,6 @@ const styles = StyleSheet.create({
   section: { gap: 10 },
   sectionTitle: { paddingHorizontal: 6 },
   nothing: { paddingVertical: 32 },
-  pendingAlone: { paddingTop: 14 },
+  pendingAlone: { paddingTop: 14, gap: 12 },
   center: { flex: 1, justifyContent: 'center' },
 });

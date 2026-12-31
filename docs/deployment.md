@@ -89,6 +89,7 @@ git tag -a v1.0.0-beta.3 -m "ApplyAlert test version 3" -m "- What changed"
 git push origin v1.0.0-beta.3
 ```
 
+Use tags like `v1.0.0-beta.3`: installed test versions compare them and show "New version available" on Home.
 The newest one is always at <https://github.com/alicowestern/ApplyAlert/releases/latest/download/ApplyAlert.apk>.
 
 ## 3. Google Play

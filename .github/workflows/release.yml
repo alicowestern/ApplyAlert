@@ -41,6 +41,8 @@ jobs:
         working-directory: apps/mobile/android
         run: |
           printf 'storeFile=app/debug.keystore\nstorePassword=android\nkeyAlias=androiddebugkey\nkeyPassword=android\n' > keystore.properties
+          # The app compares its version with the latest release to offer updates
+          node -e 'const fs = require("fs"); const f = "../app.json"; fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f)), version: process.env.TAG.slice(1) }, null, 2))'
           # Codes 1 and 2 were built by hand
           ./gradlew :app:assembleRelease --no-daemon \
             -PreactNativeArchitectures=arm64-v8a,armeabi-v7a -PversionCode=$((GITHUB_RUN_NUMBER + 2))

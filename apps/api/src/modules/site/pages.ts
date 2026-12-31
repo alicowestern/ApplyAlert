@@ -72,7 +72,7 @@ export const PRIVACY_PAGE = page(
 <li><strong>Your content:</strong> opportunities, deadlines, notes, and the links, texts, pictures and PDFs you import.</li>
 <li><strong>Technical data:</strong> our servers process your IP address to run the service and stop abuse.</li>
 </ul>
-<p>Checklist ticks and reminder choices stay on your phone. We don't show ads, sell your data or use analytics trackers.</p>
+<p>Checklist ticks and reminder choices stay on your phone. We don't show ads, sell your data or use analytics trackers. Test versions of the app ask GitHub whether there is a newer version, and GitHub then sees your IP address.</p>
 
 <h2>How we use it</h2>
 <ul>

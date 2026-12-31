@@ -3,5 +3,5 @@
   "displayName": "ApplyAlert",
   "version": "1.0.0",
   "apiUrl": "https://applyalert-api.onrender.com",
-  "privacyPolicyUrl": ""
+  "privacyPolicyUrl": "https://applyalert-api.onrender.com/privacy"
 }
